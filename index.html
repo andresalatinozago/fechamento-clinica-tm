@@ -57,6 +57,9 @@
   input[readonly]{background:var(--soft)}
   .hint{font-size:14px;color:var(--muted);margin-top:8px}
   .warn{font-size:14px;color:var(--err);margin-top:8px}
+  .emitir{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border:1px solid var(--line, #ddd);border-radius:12px}
+  .emitir input{width:22px;height:22px;margin-top:2px;flex:none;padding:0}
+  .emitir .hint{margin-top:2px}
   .foto{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:18px;font-weight:600;background:var(--accent);color:var(--accent-ink);min-height:56px}
   .btn.sec{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
@@ -186,6 +189,7 @@
         <div><label class="lbl">Data</label><input type="date" id="nf-idata"></div>
       </div>
       <div class="sub" id="nf-prev"></div>
+      <label class="emitir" id="nf-agora-box"><input type="checkbox" id="nf-agora" onchange="st.emitirAgora=this.checked"> <span><b>Emitir agora</b><br><span class="hint" id="nf-agora-hint">A nota de hoje sai já, com recibo e envio no WhatsApp. As próximas ficam programadas.</span></span></label>
     </div>
   </div>
 
@@ -237,7 +241,7 @@ const $ = (id) => document.getElementById(id);
 let st;
 
 function estadoInicial(){
-  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], nfTocado:false, ivalTocado:false, arquivo:null };
+  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], nfTocado:false, ivalTocado:false, arquivo:null, emitirAgora:false };
 }
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
@@ -450,6 +454,12 @@ function atualizarNF(){
      : `<div class="warn">Soma ${fmtBRL(soma)} · ${dif>0?"faltam":"sobram"} ${fmtBRL(Math.abs(dif))} em relação ao valor pago</div>`+
        (qtd>=1 ? `<button class="link" onclick="ajustarUltima()">Ajustar na última consulta</button>`:"");
   $("nf-prev").innerHTML=h;
+  // "Emitir agora": só para atendimento de hoje com nota de hoje
+  const dia=$("data").value, deHoje=notas.filter(n=>n.data<=dia).length;
+  const pode = dia===hojeISO() && deHoje>0;
+  $("nf-agora-box").classList.toggle("hide",!pode);
+  if(!pode){ st.emitirAgora=false; $("nf-agora").checked=false; }
+  else $("nf-agora-hint").textContent = `${deHoje===1?"A nota de hoje sai":"As "+deHoje+" notas de hoje saem"} já, com recibo e envio no WhatsApp.${notas.length>deHoje?" As próximas ficam programadas.":""}`;
 }
 function ajustarUltima(){
   const p=planoNF(); const notas=notasDoPlano(p); const total=parseBRL($("valor").value);
@@ -500,7 +510,9 @@ function coletar(){
   if(st.antiga===false && !st.origem) faltas.push("como conheceu");
   if(!st.nf) faltas.push("nota fiscal");
   if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) faltas.push("pelo menos uma nota fiscal");
-    if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta"); }
+    if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta");
+    if(st.emitirAgora){ const soma=notasDoPlano(p).reduce((a,n)=>a+n.valor,0);
+      if(Math.abs(soma-valor)>=.01) faltas.push("soma das notas igual ao valor pago (para emitir agora)"); } }
   if(!st.arquivo && precisaRecibo()) faltas.push("foto do recibo");
   if(faltas.length) return { faltas };
   return { dados:{
@@ -512,6 +524,7 @@ function coletar(){
     procedimentos:[...st.procs], obs_procedimento:$("obs").value.trim()||null,
     paciente_antiga:st.antiga, como_conheceu: st.antiga ? null : st.origem,
     nf_tipo: st.nf, nf_plano: st.nf==="com" ? planoNF() : null,
+    nf_emitir_agora: st.nf==="com" && !!st.emitirAgora,
   }};
 }
 
@@ -531,6 +544,9 @@ async function salvar(){
       r.planilha?.status==="duplicado" ? "já estava na planilha hoje, não lancei de novo" : `<span style="color:var(--err)">não entrou (${esc(r.planilha?.erro||"erro")}). Avise o André.</span>`;
     $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li><li>Prontuário: na fila do fechamento do dia</li>`;
     if(r.notas?.length) $("ok-lista").innerHTML += `<li>Notas fiscais: ${r.notas.length} na fila${r.abas_notas?.status==="erro"?` <span style="color:var(--err)">(aba de notas não atualizou, avise o André)</span>`:""}</li>`;
+    if(r.emissao) $("ok-lista").innerHTML += r.emissao.ok
+      ? `<li>Emissão: <b>começou</b>. NF${r.emissao.tem_consulta?", recibo":""} e WhatsApp saem sozinhos em alguns minutos</li>`
+      : `<li>Emissão: <span style="color:var(--err)">não começou (${esc(r.emissao.erro||"erro")}). A nota fica na fila de sempre; avise o André.</span></li>`;
     tela("ok");
   }catch(e){
     if(e.status===401){ sair(); return; }
@@ -541,7 +557,7 @@ async function salvar(){
 function novo(){
   st=estadoInicial();
   ["nome","valor","obs","prox-data","prox-hora","novo-proc","nf-cval","nf-cdata","nf-ult","nf-ival","nf-idata"].forEach(i=>$(i).value="");
-  $("nf-qtd").value="1"; $("nf-dias").value="30";
+  $("nf-qtd").value="1"; $("nf-dias").value="30"; $("nf-agora").checked=false;
   ["cam","arq"].forEach(i=>$(i).value="");
   $("prev").style.display="none"; $("prev").innerHTML="";
   document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));

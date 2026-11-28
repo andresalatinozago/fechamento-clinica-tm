@@ -10,7 +10,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   abaDoMes, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
-  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar,
+  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, somaNotas, titleCaseNome, validar,
 } from "./lib.ts";
 
 const PLANILHA_ID = "18ivp69UGYTkfjNyIyj-TSve2z7_huZavLmm73qQyxfo";
@@ -234,7 +234,22 @@ async function rotaSalvar(req: Request) {
     planilha_erro: [planilha.erro, erroAbas].filter(Boolean).join(" · ") || null,
   }).eq("id", f.id);
 
-  return json({ ok: true, planilha, notas, abas_notas: abasNotas, resumo, recibo: !!caminho, data: dataBR(f.data_atendimento) });
+  // "Emitir agora": aprova as notas de hoje e dispara a rotina nf-auto no GitHub. As futuras continuam programadas.
+  let emissao: { ok: boolean; erro?: string; notas?: number[]; tem_consulta?: boolean } | null = null;
+  if (f.nf_emitir_agora && notas.length) {
+    const dia = f.data_atendimento.slice(0, 10);
+    const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const deHoje = notas.filter((n) => n.data <= dia);
+    if (dia !== hoje) emissao = { ok: false, erro: "o atendimento não é de hoje" };
+    else if (!deHoje.length) emissao = { ok: false, erro: "nenhuma nota com data de hoje" };
+    else if (Math.abs(somaNotas(notas) - f.valor_pago) > 0.009) emissao = { ok: false, erro: "a soma das notas não bate com o valor pago" };
+    else {
+      const { data, error: e } = await sb.rpc("nf_emitir_fechamento", { p_fechamento: f.id });
+      emissao = e ? { ok: false, erro: e.message } : { ...(data as any), tem_consulta: deHoje.some((n) => n.tipo === "consulta") };
+    }
+  }
+
+  return json({ ok: true, planilha, notas, abas_notas: abasNotas, emissao, resumo, recibo: !!caminho, data: dataBR(f.data_atendimento) });
 }
 
 async function rotaRecibo(url: URL) {

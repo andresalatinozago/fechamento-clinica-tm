@@ -87,6 +87,7 @@ export interface Fechamento {
   como_conheceu?: string | null;  // chave de ORIGENS
   nf_tipo?: string | null;        // chave de NF_TIPOS
   nf_plano?: PlanoNF | null;      // quando nf_tipo = "com"
+  nf_emitir_agora?: boolean;      // "Emitir agora": a nota do dia vai direto para a rotina automática (GitHub)
 }
 
 // ---------- Notas fiscais ----------
