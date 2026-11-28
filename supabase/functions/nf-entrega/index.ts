@@ -223,10 +223,11 @@ async function avisar(texto: string) {
 // ---------- Rota ----------
 Deno.serve(async (req) => {
   if ((req.headers.get("x-admin-key") ?? "") !== (await segredo("ADMIN_KEY"))) return json({ erro: "não autorizado" }, 401);
-  const { ids = [], falha = null } = await req.json().catch(() => ({}));
+  const { ids = [], falha = null, teste = false } = await req.json().catch(() => ({}));
+  // teste = true: não envia nem escreve nada, só mostra a mensagem e o que seria feito (aceita notas fora da rotina automática)
   const { data: rows, error } = await sb.rpc("nf_para_entrega", { p_ids: ids });
   if (error) return json({ erro: error.message }, 500);
-  const notas = (rows ?? []).filter((n: Nota) => n.entrega_auto) as Nota[];
+  const notas = (rows ?? []).filter((n: Nota) => teste || n.entrega_auto) as Nota[];
   const h = horaSP(), ini = Number(await config("entrega_hora_inicio") || 8), fimH = Number(await config("entrega_hora_fim") || 21);
   const noHorario = h >= ini && h < fimH;
   const out: any[] = [];
@@ -241,6 +242,7 @@ Deno.serve(async (req) => {
     const falhas = lista.filter((n) => n.emissao_status !== "emitida" || n.emissao_erro || n.pos_erro || !pronta(n));
     for (const n of falhas) problemas.push(`${nome}: nota ${n.tipo} ${brl(n.valor)}: ${n.emissao_erro ?? n.pos_erro ?? (n.emissao_status === "emitida" ? "links do Amigo não gerados" : `status ${n.emissao_status}`)}`);
     const prontas = lista.filter(pronta);
+    if (teste) { out.push({ paciente: nome, celular_final: (lista[0].pagador_celular ?? "").slice(-4), prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null }); continue; }
     let enviado = prontas.length > 0 && prontas.every((n) => n.whatsapp_enviado_em);
     let erroW: string | null = null;
 
@@ -272,7 +274,7 @@ Deno.serve(async (req) => {
   }
 
   let aviso: string | null = null;
-  if (falha || problemas.length) {
+  if (!teste && (falha || problemas.length)) {
     aviso = await avisar(`⚠️ Rotina automática de NF${falha ? ` (falhou na ${falha})` : ""}:\n${problemas.map((p) => `- ${p}`).join("\n") || "- veja o GitHub (nf-auto)"}\n\nO que deu certo já foi entregue. O resto fica para fazer à mão ou reenviar.`);
   }
   return json({ ok: !problemas.length, no_horario: noHorario, notas: out, problemas, aviso });
