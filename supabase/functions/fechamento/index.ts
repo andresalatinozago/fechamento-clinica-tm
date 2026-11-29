@@ -2,6 +2,7 @@
 // Rotas (todas com ?acao=):
 //   GET  agenda&data=AAAA-MM-DD   pacientes do dia no Amigo + quem já foi fechado
 //   GET  listas                   procedimentos e origens
+//   GET  paciente&amigo_id=N      nome completo e CPF do cadastro (para "Emitir NF agora?")
 //   POST procedimento  {nome}     adiciona procedimento novo
 //   POST salvar (multipart)       campo "dados" (JSON) + arquivo "recibo"
 //   GET  recibo&t=<token>         abre o recibo (link usado na planilha)
@@ -10,8 +11,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   abaDoMes, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
-  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar, validarEmitir,
+  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar,
 } from "./lib.ts";
+import { NotaEmitir, validarEmitir } from "./emitir.ts";
 
 const PLANILHA_ID = "18ivp69UGYTkfjNyIyj-TSve2z7_huZavLmm73qQyxfo";
 const AMIGO_BASE = "https://amigobot-api.amigoapp.com.br";
@@ -175,7 +177,7 @@ async function rotaNovoProcedimento(req: Request) {
 
 async function rotaSalvar(req: Request) {
   const form = await req.formData();
-  const f = JSON.parse(String(form.get("dados") ?? "{}")) as Fechamento;
+  const f = JSON.parse(String(form.get("dados") ?? "{}")) as Fechamento & { nf_emitir?: NotaEmitir[] | null };
   f.paciente_nome = titleCaseNome(f.paciente_nome ?? "");
   const erros = validar(f);
   const arquivo = form.get("recibo");

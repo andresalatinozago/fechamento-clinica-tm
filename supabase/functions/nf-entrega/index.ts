@@ -242,7 +242,13 @@ Deno.serve(async (req) => {
     const falhas = lista.filter((n) => n.emissao_status !== "emitida" || n.emissao_erro || n.pos_erro || !pronta(n));
     for (const n of falhas) problemas.push(`${nome}: nota ${n.tipo} ${brl(n.valor)}: ${n.emissao_erro ?? n.pos_erro ?? (n.emissao_status === "emitida" ? "links do Amigo não gerados" : `status ${n.emissao_status}`)}`);
     const prontas = lista.filter(pronta);
-    if (teste) { out.push({ paciente: nome, celular_final: (lista[0].pagador_celular ?? "").slice(-4), prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null }); continue; }
+    if (teste) {
+      let conversa: string | null = null;
+      try { conversa = (lista[0].pagador_celular ?? "").length >= 10 ? ((await acharConversa(lista[0].pagador_celular!)) ? "achada" : "não achada") : "sem celular"; }
+      catch (e) { conversa = `erro: ${(e as Error).message}`; }
+      out.push({ paciente: nome, celular_final: (lista[0].pagador_celular ?? "").slice(-4), conversa, prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null });
+      continue;
+    }
     let enviado = prontas.length > 0 && prontas.every((n) => n.whatsapp_enviado_em);
     let erroW: string | null = null;
 
