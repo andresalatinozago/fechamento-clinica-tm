@@ -57,9 +57,8 @@
   input[readonly]{background:var(--soft)}
   .hint{font-size:14px;color:var(--muted);margin-top:8px}
   .warn{font-size:14px;color:var(--err);margin-top:8px}
-  .emitir{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border:1px solid var(--line, #ddd);border-radius:12px}
-  .emitir input{width:22px;height:22px;margin-top:2px;flex:none;padding:0}
-  .emitir .hint{margin-top:2px}
+  .ck{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:16px}
+  .ck input{width:22px;height:22px;flex:none;padding:0}
   .foto{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:18px;font-weight:600;background:var(--accent);color:var(--accent-ink);min-height:56px}
   .btn.sec{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
@@ -189,7 +188,6 @@
         <div><label class="lbl">Data</label><input type="date" id="nf-idata"></div>
       </div>
       <div class="sub" id="nf-prev"></div>
-      <label class="emitir" id="nf-agora-box"><input type="checkbox" id="nf-agora" onchange="st.emitirAgora=this.checked"> <span><b>Emitir agora</b><br><span class="hint" id="nf-agora-hint">A nota de hoje sai já, com recibo e envio no WhatsApp. As próximas ficam programadas.</span></span></label>
     </div>
   </div>
 
@@ -203,6 +201,17 @@
     <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
     <input type="file" id="arq" accept="image/*,application/pdf" class="hide">
     <div class="prev" id="prev"></div>
+  </div>
+
+  <div class="card" id="card-emitir">
+    <h2>Emitir NF agora?</h2>
+    <div class="hint" style="margin:-4px 0 12px">Opcional. Sai na hora, com recibo no Amigo, anexo no prontuário e envio no WhatsApp. O bloco "Nota fiscal" acima continua sendo o controle das notas.</div>
+    <div class="chips" id="emitir-sn"></div>
+    <div id="box-emitir" class="hide">
+      <div id="emitir-linhas"></div>
+      <button class="btn sec" type="button" style="margin-top:12px" onclick="addEmitir()">Adicionar +</button>
+      <div class="sub" id="emitir-total"></div>
+    </div>
   </div>
 
   <div id="form-err" class="err-box"></div>
@@ -241,7 +250,7 @@ const $ = (id) => document.getElementById(id);
 let st;
 
 function estadoInicial(){
-  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], nfTocado:false, ivalTocado:false, arquivo:null, emitirAgora:false };
+  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null };
 }
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
@@ -379,7 +388,7 @@ async function carregarAgenda(){
       b.innerHTML=`<span class="h">${p.hora}</span><span class="n">${esc(p.nome)}<span class="e">${esc(p.evento)}</span></span>${p.fechado?'<span class="tag">fechado</span>':""}`;
       b.onclick=()=>{
         if(p.fechado && !confirm(`${p.nome} já foi fechada hoje. Fazer outro fechamento mesmo assim?`)) return;
-        st.paciente=p; $("box-avulso").classList.add("hide"); $("nome").value="";
+        st.paciente=p; st.tomador=null; $("box-avulso").classList.add("hide"); $("nome").value="";
         [...box.children].forEach(x=>x.classList.toggle("on",x===b));
         $("data").value = hojeISO(); setHora($("hora"), p.hora); atualizar();
       };
@@ -390,7 +399,7 @@ async function carregarAgenda(){
     box.innerHTML=`<div class="warn">Não consegui abrir a agenda do Amigo (${esc(e.message)}). Digite o nome abaixo.</div>`; pacienteAvulso();
   }
 }
-function pacienteAvulso(){ st.paciente=null; [...$("agenda").children].forEach(x=>x.classList.remove("on")); $("box-avulso").classList.remove("hide"); $("nome").focus(); atualizar(); }
+function pacienteAvulso(){ st.paciente=null; st.tomador=null; [...$("agenda").children].forEach(x=>x.classList.remove("on")); $("box-avulso").classList.remove("hide"); $("nome").focus(); atualizar(); }
 
 async function carregarListas(){
   try{ const r=await api("listas"); LISTA_PROCS=r.procedimentos; }catch(e){ LISTA_PROCS=["Consulta","Retorno","Botox","Preenchimento","Sculptra","Ultraformer","Laser","NCTF","Mesoterapia capilar","Peeling","Limpeza de pele","Remoção de lesão","Hialuronidase"]; }
@@ -454,12 +463,6 @@ function atualizarNF(){
      : `<div class="warn">Soma ${fmtBRL(soma)} · ${dif>0?"faltam":"sobram"} ${fmtBRL(Math.abs(dif))} em relação ao valor pago</div>`+
        (qtd>=1 ? `<button class="link" onclick="ajustarUltima()">Ajustar na última consulta</button>`:"");
   $("nf-prev").innerHTML=h;
-  // "Emitir agora": só para atendimento de hoje com nota de hoje
-  const dia=$("data").value, deHoje=notas.filter(n=>n.data<=dia).length;
-  const pode = dia===hojeISO() && deHoje>0;
-  $("nf-agora-box").classList.toggle("hide",!pode);
-  if(!pode){ st.emitirAgora=false; $("nf-agora").checked=false; }
-  else $("nf-agora-hint").textContent = `${deHoje===1?"A nota de hoje sai":"As "+deHoje+" notas de hoje saem"} já, com recibo e envio no WhatsApp.${notas.length>deHoje?" As próximas ficam programadas.":""}`;
 }
 function ajustarUltima(){
   const p=planoNF(); const notas=notasDoPlano(p); const total=parseBRL($("valor").value);
@@ -472,6 +475,70 @@ function escolherNF(v,auto){
   st.nf=v; if(!auto) st.nfTocado=true;
   [...$("nfs").children].forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   $("box-nf").classList.toggle("hide",v!=="com"); if(v==="com") abrirNF();
+}
+
+// ---------- emitir NF agora ----------
+function cpfOk(c){ c=String(c||"").replace(/\D/g,""); if(!/^\d{11}$/.test(c)||/^(\d)\1{10}$/.test(c)) return false;
+  const dv=k=>{let t=0;for(let i=0;i<k;i++)t+=+c[i]*(k+1-i);const r=t*10%11;return r===10?0:r;}; return dv(9)===+c[9]&&dv(10)===+c[10]; }
+function fmtCPF(v){ const d=String(v||"").replace(/\D/g,"").slice(0,11); return d.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2"); }
+let seqEmit=0;
+async function dadosTomador(){
+  if(st.tomador) return st.tomador;
+  st.tomador={ nome:nomeAtual(), cpf:"" };
+  if(st.paciente?.patient_id){ try{ const r=await api("paciente",{},`&amigo_id=${st.paciente.patient_id}`); if(r.nome) st.tomador.nome=r.nome; if(r.cpf) st.tomador.cpf=r.cpf; }catch{} }
+  return st.tomador;
+}
+async function escolherEmitir(sim){
+  [...$("emitir-sn").children].forEach(b=>b.classList.toggle("on",b.dataset.v===(sim?"sim":"nao")));
+  $("box-emitir").classList.toggle("hide",!sim);
+  if(!sim){ st.emitir=null; desenharEmitir(); return; }
+  st.emitir=[]; const t=await dadosTomador();
+  // começa com as notas de hoje do controle, se houver
+  const dia=$("data").value;
+  const hoje = st.nf==="com" ? notasDoPlano(planoNF()).filter(n=>n.data<=dia) : [];
+  (hoje.length?hoje:[{tipo:"consulta",valor:0}]).forEach(n=>st.emitir.push({k:++seqEmit,tipo:n.tipo,valor:n.valor||0,recibo:n.tipo==="consulta",nome:t.nome,cpf:fmtCPF(t.cpf)}));
+  desenharEmitir();
+}
+async function addEmitir(){ const t=await dadosTomador(); (st.emitir=st.emitir||[]).push({k:++seqEmit,tipo:"consulta",valor:0,recibo:true,nome:t.nome,cpf:fmtCPF(t.cpf)}); desenharEmitir(); }
+function remEmitir(k){ st.emitir=st.emitir.filter(e=>e.k!==k); if(!st.emitir.length){ escolherEmitir(false); return; } desenharEmitir(); }
+function desenharEmitir(){
+  const box=$("emitir-linhas"); box.innerHTML="";
+  if(!st.emitir){ $("box-emitir").classList.add("hide"); [...$("emitir-sn").children].forEach(b=>b.classList.remove("on")); $("emitir-total").innerHTML=""; return; }
+  st.emitir.forEach((e,i)=>{
+    const d=document.createElement("div"); d.className="lp";
+    d.innerHTML=`<div class="lp-top"><span>Nota fiscal ${st.emitir.length>1?i+1:""}</span><button class="lp-x" type="button">remover ✕</button></div>
+      <div class="chips" data-f="tipo"><button class="chip" data-v="consulta" type="button">Consulta</button><button class="chip" data-v="imposto" type="button">Imposto</button></div>
+      <label class="ck"><input type="checkbox" data-f="recibo"> Recibo</label>
+      <label class="lbl">Valor</label><input data-f="valor" inputmode="decimal" placeholder="R$ 0,00">
+      <label class="lbl">Nome completo</label><input data-f="nome" autocomplete="off">
+      <label class="lbl">CPF</label><input data-f="cpf" inputmode="numeric" placeholder="000.000.000-00">`;
+    box.appendChild(d);
+    d.querySelector(".lp-x").onclick=()=>remEmitir(e.k);
+    const tc=d.querySelector('[data-f="tipo"]'), rc=d.querySelector('[data-f="recibo"]');
+    const pintar=()=>{ [...tc.children].forEach(b=>b.classList.toggle("on",b.dataset.v===e.tipo)); rc.checked=e.recibo; };
+    [...tc.children].forEach(b=>b.onclick=()=>{ e.tipo=b.dataset.v; e.recibo=e.tipo==="consulta"; pintar(); });
+    rc.onchange=()=>{ e.recibo=rc.checked; };
+    pintar();
+    const iv=d.querySelector('[data-f="valor"]'); iv.value=e.valor?fmtBRL(e.valor):"";
+    iv.addEventListener("input",()=>{ e.valor=parseBRL(iv.value); iv.value=e.valor?fmtBRL(e.valor):""; totalEmitir(); });
+    const nv=d.querySelector('[data-f="nome"]'); nv.value=e.nome; nv.oninput=()=>{ e.nome=nv.value; };
+    const cv=d.querySelector('[data-f="cpf"]'); cv.value=e.cpf;
+    cv.addEventListener("input",()=>{ e.cpf=fmtCPF(cv.value); cv.value=e.cpf; cv.style.borderColor = e.cpf.replace(/\D/g,"").length===11 && !cpfOk(e.cpf) ? "var(--err)" : ""; });
+  });
+  totalEmitir();
+}
+function totalEmitir(){
+  if(!st.emitir) return;
+  const soma=st.emitir.reduce((a,e)=>a+(e.valor||0),0), pago=parseBRL($("valor").value);
+  $("emitir-total").innerHTML = `<div class="hint">Total a emitir agora: ${fmtBRL(soma)}${pago?` · pago hoje ${fmtBRL(pago)}`:""}</div>`;
+}
+function faltasEmitir(){
+  const f=[]; if(!st.emitir) return f;
+  if($("data").value!==hojeISO()) f.push("emitir NF agora só vale para atendimento de hoje");
+  st.emitir.forEach((e,i)=>{ const n=st.emitir.length>1?` da nota ${i+1}`:"";
+    if(!e.valor) f.push(`valor${n}`); if(!e.nome.trim()) f.push(`nome completo${n}`);
+    if(!cpfOk(e.cpf)) f.push(`CPF válido${n}`); });
+  return f;
 }
 
 // ---------- resumo e validação ----------
@@ -488,7 +555,7 @@ function atualizar(){
   if(!st.japago){ const soma=Math.round(st.linhas.reduce((a,l)=>a+(l.valor||0),0)*100)/100; $("valor").value = soma?fmtBRL(soma):""; }
   const v=parseBRL($("valor").value); $("resumo-valor").textContent = st.forma ? fmtBRL(v) : "";
   if(!st.nfTocado && st.forma){ const semPag = st.forma==="ja_pago" || !v; if(semPag && st.nf!=="nao_pagou") escolherNF("nao_pagou",true); else if(!semPag && st.nf==="nao_pagou") { st.nf=null; [...$("nfs").children].forEach(b=>b.classList.remove("on")); } }
-  atualizarNF();
+  atualizarNF(); totalEmitir();
   const exige=precisaRecibo(); $("req-recibo").style.display=exige?"inline":"none";
   $("hint-recibo").textContent = exige ? "Obrigatório: teve Pix ou cartão." : (st.linhas.some(l=>l.valor>0) ? "Opcional: pagamento só em dinheiro." : "Opcional: sem pagamento hoje.");
 }
@@ -510,10 +577,9 @@ function coletar(){
   if(st.antiga===false && !st.origem) faltas.push("como conheceu");
   if(!st.nf) faltas.push("nota fiscal");
   if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) faltas.push("pelo menos uma nota fiscal");
-    if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta");
-    if(st.emitirAgora){ const soma=notasDoPlano(p).reduce((a,n)=>a+n.valor,0);
-      if(Math.abs(soma-valor)>=.01) faltas.push("soma das notas igual ao valor pago (para emitir agora)"); } }
+    if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta"); }
   if(!st.arquivo && precisaRecibo()) faltas.push("foto do recibo");
+  faltas.push(...faltasEmitir());
   if(faltas.length) return { faltas };
   return { dados:{
     id:st.id, data_atendimento:`${$("data").value}T${$("hora").value}`, paciente_nome:nome,
@@ -524,7 +590,7 @@ function coletar(){
     procedimentos:[...st.procs], obs_procedimento:$("obs").value.trim()||null,
     paciente_antiga:st.antiga, como_conheceu: st.antiga ? null : st.origem,
     nf_tipo: st.nf, nf_plano: st.nf==="com" ? planoNF() : null,
-    nf_emitir_agora: st.nf==="com" && !!st.emitirAgora,
+    nf_emitir: st.emitir ? st.emitir.map(e=>({ tipo:e.tipo, valor:e.valor, recibo:e.recibo, nome:e.nome.trim(), cpf:e.cpf.replace(/\D/g,"") })) : null,
   }};
 }
 
@@ -545,7 +611,7 @@ async function salvar(){
     $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li><li>Prontuário: na fila do fechamento do dia</li>`;
     if(r.notas?.length) $("ok-lista").innerHTML += `<li>Notas fiscais: ${r.notas.length} na fila${r.abas_notas?.status==="erro"?` <span style="color:var(--err)">(aba de notas não atualizou, avise o André)</span>`:""}</li>`;
     if(r.emissao) $("ok-lista").innerHTML += r.emissao.ok
-      ? `<li>Emissão: <b>começou</b>. NF${r.emissao.tem_consulta?", recibo":""} e WhatsApp saem sozinhos em alguns minutos</li>`
+      ? `<li>Emissão: <b>começou</b> (${r.emissao.notas?.length||1} nota${(r.emissao.notas?.length||1)>1?"s":""}). NF${r.emissao.tem_recibo?", recibo":""} e WhatsApp saem sozinhos em alguns minutos</li>`
       : `<li>Emissão: <span style="color:var(--err)">não começou (${esc(r.emissao.erro||"erro")}). A nota fica na fila de sempre; avise o André.</span></li>`;
     tela("ok");
   }catch(e){
@@ -557,7 +623,7 @@ async function salvar(){
 function novo(){
   st=estadoInicial();
   ["nome","valor","obs","prox-data","prox-hora","novo-proc","nf-cval","nf-cdata","nf-ult","nf-ival","nf-idata"].forEach(i=>$(i).value="");
-  $("nf-qtd").value="1"; $("nf-dias").value="30"; $("nf-agora").checked=false;
+  $("nf-qtd").value="1"; $("nf-dias").value="30"; desenharEmitir();
   ["cam","arq"].forEach(i=>$(i).value="");
   $("prev").style.display="none"; $("prev").innerHTML="";
   document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
@@ -590,6 +656,7 @@ $("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });
 st=estadoInicial();
 montarFormas(); montarOrigens();
 chips($("nfs"), [["nao_pagou","Não pagou"],["nao","Sem nota"],["com","Com nota"]], false, (v)=>escolherNF(v,false));
+chips($("emitir-sn"), [["nao","Não"],["sim","Sim, emitir"]], false, (v)=>escolherEmitir(v==="sim"));
 $("nf-ival").addEventListener("input",()=>{ st.ivalTocado=true; });
 ["nf-cval","nf-ult","nf-ival"].forEach(i=>mascara($(i)));
 ["nf-qtd","nf-dias","nf-cdata","nf-idata"].forEach(i=>$(i).addEventListener("input",atualizarNF));

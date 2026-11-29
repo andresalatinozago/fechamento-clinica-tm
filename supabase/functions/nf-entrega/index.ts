@@ -44,10 +44,10 @@ interface Nota {
   emissao_status: string | null; emissao_erro: string | null; pos_erro: string | null; entrega_auto: boolean;
   pagador_nome: string | null; pagador_celular: string | null; tomador_nome: string | null; nota_em_outro_nome: boolean;
   amigo_nf_link: string | null; amigo_recibo_link: string | null; whatsapp_enviado_em: string | null; planilha_atualizada_em: string | null;
-  fechamento_id: string | null; planilha_aba: string | null; planilha_linha: number | null; nome_fechamento: string | null;
+  fechamento_id: string | null; planilha_aba: string | null; planilha_linha: number | null; nome_fechamento: string | null; com_recibo: boolean;
 }
 const rotuloNF = (n: Nota) => `NF ${n.numero} (${n.tipo})`;
-const pronta = (n: Nota) => n.emissao_status === "emitida" && !!n.amigo_nf_link && (n.tipo !== "consulta" || !!n.amigo_recibo_link);
+const pronta = (n: Nota) => n.emissao_status === "emitida" && !!n.amigo_nf_link && (!n.com_recibo || !!n.amigo_recibo_link);
 
 // ---------- Metrics (MCP) ----------
 let sessao: string | null = null; let rid = 1;
@@ -102,10 +102,10 @@ function mensagem(lista: Nota[]): string {
   const recibos = lista.filter((n) => n.amigo_recibo_link);
   const fim = "\n\nQualquer dúvida, estamos à disposição 💗";
   if (nfs.length === 1 && !recibos.length) {
-    return `${nome}, segue ${outro ? "a nota fiscal" : "a sua nota fiscal"}${outro ? `, no nome do ${outro}` : ""}: ${nfs[0].amigo_nf_link}${fim}`;
+    return `${nome}, segue ${outro ? "a nota fiscal" : "a sua nota fiscal"}${outro ? `, no nome de ${outro}` : ""}: ${nfs[0].amigo_nf_link}${fim}`;
   }
   const varias = nfs.length > 1;
-  const cab = `${nome}, ${varias ? "seguem" : "segue"} ${outro ? (varias ? "as notas fiscais" : "a nota fiscal") : (varias ? "as suas notas fiscais" : "a sua nota fiscal")}${recibos.length ? (recibos.length > 1 ? " e os recibos" : " e o recibo") : ""}${outro ? `, no nome do ${outro}` : ""}:`;
+  const cab = `${nome}, ${varias ? "seguem" : "segue"} ${outro ? (varias ? "as notas fiscais" : "a nota fiscal") : (varias ? "as suas notas fiscais" : "a sua nota fiscal")}${recibos.length ? (recibos.length > 1 ? " e os recibos" : " e o recibo") : ""}${outro ? `, no nome de ${outro}` : ""}:`;
   const linhas: string[] = [];
   for (const n of nfs) {
     linhas.push(`${varias && n.tipo === "consulta" ? "Nota fiscal da consulta" : "Nota fiscal"}: ${n.amigo_nf_link}`);

@@ -10,7 +10,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   abaDoMes, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
-  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, somaNotas, titleCaseNome, validar,
+  nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar, validarEmitir,
 } from "./lib.ts";
 
 const PLANILHA_ID = "18ivp69UGYTkfjNyIyj-TSve2z7_huZavLmm73qQyxfo";
@@ -150,6 +150,13 @@ async function rotaAgenda(url: URL) {
   return json({ data: dia, pacientes: lista.map((p) => ({ ...p, fechado: ids.has(p.attendance_id) })), fechados_avulsos: (feitos ?? []).filter((x) => !x.amigo_attendance_id).map((x) => x.paciente_nome) });
 }
 
+async function rotaPaciente(url: URL) {
+  const id = Number(url.searchParams.get("amigo_id"));
+  if (!id) return json({});
+  const { data } = await sb.rpc("paciente_para_app", { p_amigo_id: id });
+  return json(data ?? {});
+}
+
 async function rotaListas() {
   const { data } = await sb.from("procedimentos").select("nome").eq("ativo", true).order("ordem").order("nome");
   return json({ procedimentos: (data ?? []).map((p) => p.nome), origens: ORIGENS });
@@ -174,6 +181,9 @@ async function rotaSalvar(req: Request) {
   const arquivo = form.get("recibo");
   const temArquivo = arquivo instanceof File && arquivo.size > 0;
   if (exigeRecibo(f) && !temArquivo) erros.push("Foto do recibo");
+  const emitir = (f.nf_emitir ?? []).filter(Boolean);
+  erros.push(...validarEmitir(emitir));
+  if (emitir.length && f.data_atendimento.slice(0, 10) !== new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)) erros.push("Emitir NF agora só para atendimento de hoje");
   if (erros.length) return json({ erro: "Falta preencher: " + erros.join(", ") }, 400);
 
   // Já salvo (toque duplo)? devolve o que já existe
@@ -234,19 +244,12 @@ async function rotaSalvar(req: Request) {
     planilha_erro: [planilha.erro, erroAbas].filter(Boolean).join(" · ") || null,
   }).eq("id", f.id);
 
-  // "Emitir agora": aprova as notas de hoje e dispara a rotina nf-auto no GitHub. As futuras continuam programadas.
-  let emissao: { ok: boolean; erro?: string; notas?: number[]; tem_consulta?: boolean } | null = null;
-  if (f.nf_emitir_agora && notas.length) {
-    const dia = f.data_atendimento.slice(0, 10);
-    const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
-    const deHoje = notas.filter((n) => n.data <= dia);
-    if (dia !== hoje) emissao = { ok: false, erro: "o atendimento não é de hoje" };
-    else if (!deHoje.length) emissao = { ok: false, erro: "nenhuma nota com data de hoje" };
-    else if (Math.abs(somaNotas(notas) - f.valor_pago) > 0.009) emissao = { ok: false, erro: "a soma das notas não bate com o valor pago" };
-    else {
-      const { data, error: e } = await sb.rpc("nf_emitir_fechamento", { p_fechamento: f.id });
-      emissao = e ? { ok: false, erro: e.message } : { ...(data as any), tem_consulta: deHoje.some((n) => n.tipo === "consulta") };
-    }
+  // "Emitir NF agora?": cada item vira nota aprovada e a rotina nf-auto do GitHub é disparada. O controle acima segue igual.
+  let emissao: { ok: boolean; erro?: string; notas?: number[]; tem_recibo?: boolean } | null = null;
+  if (emitir.length) {
+    const itens = emitir.map((e) => ({ tipo: e.tipo, valor: Math.round(e.valor * 100) / 100, recibo: !!e.recibo, nome: titleCaseNome(e.nome), cpf: String(e.cpf).replace(/\D/g, "") }));
+    const { data, error: e } = await sb.rpc("nf_emitir_lista", { p_fechamento: f.id, p_itens: itens });
+    emissao = e ? { ok: false, erro: e.message } : { ...(data as any), tem_recibo: itens.some((x) => x.recibo) };
   }
 
   return json({ ok: true, planilha, notas, abas_notas: abasNotas, emissao, resumo, recibo: !!caminho, data: dataBR(f.data_atendimento) });
@@ -271,6 +274,7 @@ Deno.serve(async (req) => {
     await exigirPin(req);
     if (acao === "agenda") return await rotaAgenda(url);
     if (acao === "listas") return await rotaListas();
+    if (acao === "paciente") return await rotaPaciente(url);
     if (acao === "procedimento" && req.method === "POST") return await rotaNovoProcedimento(req);
     if (acao === "salvar" && req.method === "POST") return await rotaSalvar(req);
     if (acao === "ping") return json({ ok: true });
