@@ -220,13 +220,13 @@ async function resumo(tabs: string[], notas: Nota[], ultima?: Nota) {
     for (const t of tabs.filter((t) => t.slice(4) === a)) {
       const R = (c: string) => `${q(t)}!$${c}$5:$${c}`;
       const atual = abaMes(hoje) === t;
-      linhas.push([`${MESES[ABREV.indexOf(t.slice(0, 3))]} ${a}${atual ? ` (até ${ddmm(hoje)})` : ""}`,
+      linhas.push([`'${MESES[ABREV.indexOf(t.slice(0, 3))]} ${a}${atual ? ` (até ${ddmm(hoje)})` : ""}`,
         `=COUNTIFS(${R("I")};"Normal")`, `=SUMIFS(${R("F")};${R("I")};"Normal")`, `=SUMIFS(${R("G")};${R("I")};"Normal")`,
         `=COUNTIFS(${R("I")};"Normal";${R("H")};"Consulta")`, `=SUMIFS(${R("F")};${R("I")};"Normal";${R("H")};"Consulta")`,
         `=COUNTIFS(${R("I")};"Normal";${R("H")};"Imposto")`, `=SUMIFS(${R("F")};${R("I")};"Normal";${R("H")};"Imposto")`]);
       r++;
     }
-    linhas.push([`Total ${a}`, ...["B", "C", "D", "E", "F", "G", "H"].map((c) => `=SUM(${c}${ini}:${c}${r - 1})`)]);
+    linhas.push([`'Total ${a}`, ...["B", "C", "D", "E", "F", "G", "H"].map((c) => `=SUM(${c}${ini}:${c}${r - 1})`)]);
     totais.push(r); negrito.push(r); r++;
   }
   linhas.push(["Total geral", ...["B", "C", "D", "E", "F", "G", "H"].map((c) => `=${totais.map((t) => `${c}${t}`).join("+")}`)]);
