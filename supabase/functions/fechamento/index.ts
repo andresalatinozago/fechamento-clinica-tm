@@ -10,7 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  abaDoMes, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
+  abaDoMes, MESES, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
   nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar,
 } from "./lib.ts";
 import { NotaEmitir, validarEmitir } from "./emitir.ts";
@@ -87,8 +87,35 @@ async function sheets(path: string, init: RequestInit = {}) {
   return j;
 }
 
+/** Garante a aba do mês (ex.: "Dezembro26"). Se não existir, copia a do mês anterior
+ *  (cabeçalho, formatos e colunas), limpa os lançamentos e troca o título da linha 1. */
+async function garantirAbaDoMes(dataIso: string): Promise<string> {
+  const aba = abaDoMes(dataIso);
+  const lista = async () => ((await sheets(`?fields=sheets.properties(sheetId,title,index)`)).sheets ?? [])
+    .map((x: any) => x.properties as { sheetId: number; title: string; index: number });
+  let abas = await lista();
+  if (abas.some((a) => a.title === aba)) return aba;
+  const [y, m] = dataIso.slice(0, 10).split("-").map(Number);
+  const anterior = abaDoMes(`${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, "0")}-01`);
+  const origem = abas.find((a) => a.title === anterior);
+  if (!origem) throw new Error(`Aba ${aba} não existe e a do mês anterior (${anterior}) também não`);
+  try {
+    await sheets(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ duplicateSheet: {
+      sourceSheetId: origem.sheetId, insertSheetIndex: origem.index, newSheetName: aba } }] }) });
+  } catch (e) {
+    abas = await lista(); // outro fechamento pode ter criado ao mesmo tempo
+    if (!abas.some((a) => a.title === aba)) throw e;
+    return aba;
+  }
+  await sheets(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [`'${aba}'!A3:AZ2000`] }) });
+  const mesNome = MESES[m - 1];
+  await sheets(`/values/${encodeURIComponent(`'${aba}'!A1`)}?valueInputOption=USER_ENTERED`, {
+    method: "PUT", body: JSON.stringify({ values: [[`${mesNome} - CONTROLE DE ATENDIMENTOS`]] }) });
+  return aba;
+}
+
 async function gravarNaPlanilha(f: Fechamento, linkRecibo: string | null) {
-  const aba = abaDoMes(f.data_atendimento);
+  const aba = await garantirAbaDoMes(f.data_atendimento);
   const g = await sheets(`/values/${encodeURIComponent(`'${aba}'!A2:Z1000`)}?valueRenderOption=UNFORMATTED_VALUE`);
   const vals: unknown[][] = g.values ?? [];
   if (!vals.length) throw new Error(`Aba ${aba} sem cabeçalho na linha 2`);
@@ -280,6 +307,7 @@ Deno.serve(async (req) => {
     if (acao === "procedimento" && req.method === "POST") return await rotaNovoProcedimento(req);
     if (acao === "salvar" && req.method === "POST") return await rotaSalvar(req);
     if (acao === "ping") return json({ ok: true });
+    if (acao === "garantir_aba") return json({ ok: true, aba: await garantirAbaDoMes(url.searchParams.get("data") ?? new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)) });
     return json({ erro: "Rota desconhecida" }, 404);
   } catch (e) {
     const err = e as Error & { status?: number };
