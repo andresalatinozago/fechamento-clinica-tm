@@ -87,6 +87,18 @@ export interface Fechamento {
   como_conheceu?: string | null;  // chave de ORIGENS
   nf_tipo?: string | null;        // chave de NF_TIPOS
   nf_plano?: PlanoNF | null;      // quando nf_tipo = "com"
+  produtos_usados?: ProdutoUsado[]; // baixa no estoque (injetáveis)
+}
+
+export interface ProdutoUsado { produto_id: number; nome?: string; unidade?: string; quantidade: number; lote?: string | null }
+
+/** Limpa o que vem do app: só itens com produto e quantidade. */
+export function limparProdutos(lista: unknown): ProdutoUsado[] {
+  if (!Array.isArray(lista)) return [];
+  return lista.map((x: any) => ({
+    produto_id: Number(x?.produto_id), nome: String(x?.nome ?? "").trim() || undefined, unidade: String(x?.unidade ?? "").trim() || undefined,
+    quantidade: Math.round(Number(x?.quantidade) * 100) / 100, lote: String(x?.lote ?? "").trim() || null,
+  })).filter((x) => Number.isInteger(x.produto_id) && x.produto_id > 0 && x.quantidade > 0);
 }
 
 // ---------- Notas fiscais ----------
@@ -300,6 +312,8 @@ export function resumoProntuario(f: Fechamento): string {
     `Procedimentos realizados: ${f.procedimentos.join(", ")}.`,
   ];
   if (f.obs_procedimento?.trim()) linhas.push(`Detalhes: ${f.obs_procedimento.trim()}.`);
+  const usados = limparProdutos(f.produtos_usados);
+  if (usados.length) linhas.push(`Produtos: ${usados.map((u) => `${u.nome ?? "produto " + u.produto_id} ${String(u.quantidade).replace(".", ",")}${u.unidade ? " " + u.unidade : ""}${u.lote ? ` (lote ${u.lote})` : ""}`).join("; ")}.`);
   linhas.push(`Pagamento: ${brl(f.valor_pago)} (${textoPagamento(f)}).`);
   linhas.push(f.agendou_proxima && f.proxima_consulta
     ? `Próxima consulta agendada para ${dataBR(f.proxima_consulta)}.`

@@ -10,7 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  abaDoMes, MESES, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
+  abaDoMes, limparProdutos, MESES, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
   nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar,
 } from "./lib.ts";
 import { NotaEmitir, validarEmitir } from "./emitir.ts";
@@ -188,7 +188,18 @@ async function rotaPaciente(url: URL) {
 
 async function rotaListas() {
   const { data } = await sb.from("procedimentos").select("nome").eq("ativo", true).order("ordem").order("nome");
-  return json({ procedimentos: (data ?? []).map((p) => p.nome), origens: ORIGENS });
+  // Produtos com baixa no fechamento (injetáveis), com os lotes que ainda têm saldo, do que vence antes
+  const { data: prods } = await sb.from("v_estoque_saldo").select("produto_id, nome, unidade, controla_lote")
+    .eq("baixa_no_fechamento", true).order("nome");
+  const ids = (prods ?? []).map((p) => p.produto_id);
+  const { data: lotes } = ids.length
+    ? await sb.from("v_estoque_lotes").select("produto_id, lote, validade, saldo").in("produto_id", ids).order("validade", { nullsFirst: false })
+    : { data: [] as any[] };
+  const produtos = (prods ?? []).map((p) => ({
+    id: p.produto_id, nome: p.nome, unidade: p.unidade, controla_lote: p.controla_lote,
+    lotes: (lotes ?? []).filter((l) => l.produto_id === p.produto_id).map((l) => ({ lote: l.lote, validade: l.validade, saldo: l.saldo })),
+  }));
+  return json({ procedimentos: (data ?? []).map((p) => p.nome), origens: ORIGENS, produtos });
 }
 
 async function rotaNovoProcedimento(req: Request) {
@@ -206,6 +217,7 @@ async function rotaSalvar(req: Request) {
   const form = await req.formData();
   const f = JSON.parse(String(form.get("dados") ?? "{}")) as Fechamento & { nf_emitir?: NotaEmitir[] | null };
   f.paciente_nome = titleCaseNome(f.paciente_nome ?? "");
+  f.produtos_usados = limparProdutos(f.produtos_usados);
   const erros = validar(f);
   const arquivo = form.get("recibo");
   const temArquivo = arquivo instanceof File && arquivo.size > 0;
@@ -245,6 +257,7 @@ async function rotaSalvar(req: Request) {
       ? (f.proxima_consulta.length > 10 ? `${f.proxima_consulta}:00-03:00` : `${f.proxima_consulta}T00:00:00-03:00`) : null,
     procedimentos: f.procedimentos,
     obs_procedimento: f.obs_procedimento || null,
+    produtos_usados: f.produtos_usados ?? [],
     paciente_antiga: f.paciente_antiga,
     como_conheceu: f.paciente_antiga ? null : f.como_conheceu,
     recibo_path: caminho,

@@ -142,6 +142,12 @@
     </div>
     <label class="lbl">Observação do procedimento (opcional)</label>
     <textarea id="obs" placeholder="Ex.: preenchimento labial, botox terço superior"></textarea>
+    <div id="box-prod" class="hide">
+      <label class="lbl">Produtos usados (opcional)</label>
+      <div class="hint" style="margin-top:0">Toque no produto aplicado. O lote vai para o prontuário e a baixa do estoque é automática.</div>
+      <div class="chips" id="prods" style="margin-top:8px"></div>
+      <div id="linhas-prod"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -250,7 +256,7 @@ const $ = (id) => document.getElementById(id);
 let st;
 
 function estadoInicial(){
-  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null };
+  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], usados:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null };
 }
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
@@ -402,8 +408,35 @@ async function carregarAgenda(){
 function pacienteAvulso(){ st.paciente=null; st.tomador=null; [...$("agenda").children].forEach(x=>x.classList.remove("on")); $("box-avulso").classList.remove("hide"); $("nome").focus(); atualizar(); }
 
 async function carregarListas(){
-  try{ const r=await api("listas"); LISTA_PROCS=r.procedimentos; }catch(e){ LISTA_PROCS=["Consulta","Retorno","Botox","Preenchimento","Sculptra","Ultraformer","Laser","NCTF","Mesoterapia capilar","Peeling","Limpeza de pele","Remoção de lesão","Hialuronidase"]; }
-  montarProcs();
+  try{ const r=await api("listas"); LISTA_PROCS=r.procedimentos; LISTA_PRODS=r.produtos||[]; }catch(e){ LISTA_PROCS=["Consulta","Retorno","Botox","Preenchimento","Sculptra","Ultraformer","Laser","NCTF","Mesoterapia capilar","Peeling","Limpeza de pele","Remoção de lesão","Hialuronidase"]; }
+  montarProcs(); montarProds();
+}
+
+// ---------- produtos usados (baixa no estoque) ----------
+let LISTA_PRODS=[], seqUso=0;
+const dataCurta = (iso) => iso ? `${iso.slice(8,10)}/${iso.slice(5,7)}/${iso.slice(2,4)}` : "";
+function montarProds(){
+  $("box-prod").classList.toggle("hide", !LISTA_PRODS.length);
+  chips($("prods"), LISTA_PRODS.map(p=>[String(p.id), p.nome]), true, (v)=>addUsado(Number(v)));
+}
+function addUsado(id){
+  const p=LISTA_PRODS.find(x=>x.id===id); if(!p) return;
+  st.usados.push({ k:++seqUso, produto_id:id, quantidade:1, lote:(p.lotes[0]||{}).lote||"" });
+  desenharUsados();
+}
+function remUsado(k){ st.usados=st.usados.filter(u=>u.k!==k); desenharUsados(); }
+function setUsado(k, campo, el){ const u=st.usados.find(x=>x.k===k); if(!u) return;
+  u[campo] = campo==="quantidade" ? (parseFloat(String(el.value).replace(",","."))||0) : el.value; }
+function desenharUsados(){
+  $("linhas-prod").innerHTML = st.usados.map(u=>{
+    const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{nome:"?",unidade:"",lotes:[]};
+    const lote = p.lotes.length
+      ? `<select onchange="setUsado(${u.k},'lote',this)">${p.lotes.map(l=>`<option value="${esc(l.lote)}" ${l.lote===u.lote?"selected":""}>${esc(l.lote)}${l.validade?` · vence ${dataCurta(l.validade)}`:""} · tem ${Number(l.saldo)}</option>`).join("")}<option value="" ${u.lote===""?"selected":""}>Outro / sem lote</option></select>`
+      : `<input type="text" value="${esc(u.lote)}" oninput="setUsado(${u.k},'lote',this)" placeholder="lote">`;
+    return `<div class="lp"><div class="lp-top"><span>${esc(p.nome)}</span><button class="lp-x" onclick="remUsado(${u.k})">Remover</button></div>
+      <div class="row2"><div><label class="lbl">Quantidade (${esc(p.unidade)})</label><input inputmode="decimal" value="${u.quantidade}" oninput="setUsado(${u.k},'quantidade',this)"></div>
+      <div><label class="lbl">Lote</label>${lote}</div></div></div>`;
+  }).join("");
 }
 
 // ---------- recibo (comprime foto) ----------
@@ -579,6 +612,9 @@ function coletar(){
   if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) faltas.push("pelo menos uma nota fiscal");
     if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta"); }
   if(!st.arquivo && precisaRecibo()) faltas.push("foto do recibo");
+  st.usados.forEach(u=>{ const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{};
+    if(!(u.quantidade>0)) faltas.push(`quantidade de ${p.nome}`);
+    else if(p.controla_lote && !String(u.lote||"").trim()) faltas.push(`lote de ${p.nome}`); });
   faltas.push(...faltasEmitir());
   if(faltas.length) return { faltas };
   return { dados:{
@@ -588,6 +624,7 @@ function coletar(){
     parcelas: st.forma==="credito_parcelado" ? st.linhas[0].parcelas : null,
     agendou_proxima:st.prox, proxima_consulta: st.prox ? ($("prox-data").value + ($("prox-hora").value?`T${$("prox-hora").value}`:"")) : null,
     procedimentos:[...st.procs], obs_procedimento:$("obs").value.trim()||null,
+    produtos_usados: st.usados.map(u=>{ const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{}; return { produto_id:u.produto_id, nome:p.nome, unidade:p.unidade, quantidade:u.quantidade, lote:String(u.lote||"").trim()||null }; }),
     paciente_antiga:st.antiga, como_conheceu: st.antiga ? null : st.origem,
     nf_tipo: st.nf, nf_plano: st.nf==="com" ? planoNF() : null,
     nf_emitir: st.emitir ? st.emitir.map(e=>({ tipo:e.tipo, valor:e.valor, recibo:e.recibo, nome:e.nome.trim(), cpf:e.cpf.replace(/\D/g,"") })) : null,
@@ -609,6 +646,7 @@ async function salvar(){
     const pl = r.repetido ? "já estava salvo" : r.planilha?.status==="ok" ? `<b>lançado</b> na linha ${r.planilha.linha}` :
       r.planilha?.status==="duplicado" ? "já estava na planilha hoje, não lancei de novo" : `<span style="color:var(--err)">não entrou (${esc(r.planilha?.erro||"erro")}). Avise o André.</span>`;
     $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li><li>Prontuário: na fila do fechamento do dia</li>`;
+    if(c.dados.produtos_usados.length) $("ok-lista").innerHTML += `<li>Estoque: baixa de ${c.dados.produtos_usados.map(u=>esc(u.nome)).join(", ")}</li>`;
     if(r.notas?.length) $("ok-lista").innerHTML += `<li>Notas fiscais: ${r.notas.length} na fila${r.abas_notas?.status==="erro"?` <span style="color:var(--err)">(aba de notas não atualizou, avise o André)</span>`:""}</li>`;
     if(r.emissao) $("ok-lista").innerHTML += r.emissao.ok
       ? `<li>Emissão: <b>começou</b> (${r.emissao.notas?.length||1} nota${(r.emissao.notas?.length||1)>1?"s":""}). NF${r.emissao.tem_recibo?", recibo":""} e WhatsApp saem sozinhos em alguns minutos</li>`
@@ -629,9 +667,9 @@ function novo(){
   document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
   ["box-prox","box-origem","box-novo","box-avulso","box-nf"].forEach(i=>$(i).classList.add("hide"));
   $("hint-japago").style.display="none"; $("form-err").style.display="none";
-  $("linhas-pag").innerHTML=""; $("valor").readOnly=true; $("lbl-valor").textContent="Total pago";
+  $("linhas-pag").innerHTML=""; $("linhas-prod").innerHTML=""; $("valor").readOnly=true; $("lbl-valor").textContent="Total pago";
   $("data").value=hojeISO(); setHora($("hora"), agoraLocal().slice(11,16)); $("hoje").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
-  montarProcs(); atualizar(); tela("form"); carregarAgenda();
+  montarProcs(); montarProds(); atualizar(); tela("form"); carregarAgenda();
 }
 
 async function entrar(){
