@@ -32,3 +32,13 @@ App de celular para a secretária registrar a saída de cada paciente.
 ## Próximos meses
 A função acha as colunas pelo nome do cabeçalho na linha 2. Se a aba nova não tiver
 Forma de pagamento / Parcelas / Próxima consulta / Recibo, essas informações vão para a Obs.
+
+## Estoque (`estoque.html`)
+App de celular da recepção para o estoque, no mesmo endereço e com o mesmo PIN do fechamento:
+https://andresalatinozago.github.io/fechamento-clinica-tm/estoque.html
+
+- **Chegou mercadoria:** foto da NF, fornecedor, produtos (busca ou cadastro na hora), quantidade na embalagem em que chega (caixa, pacote), lote e validade obrigatórios em injetáveis e anestésicos.
+- **Usei, descartei ou venceu:** baixa manual.
+- **Contagem:** digita o que tem; a diferença vira ajuste.
+
+Servidor: Edge Function `estoque` (PIN = `APP_PIN`). Banco: `estoque_*`, `v_estoque_saldo`, `v_estoque_lotes`, `v_estoque_compras`, funções `estoque_registrar_entrada`, `estoque_registrar_baixa`, `estoque_registrar_contagem`. Foto no bucket privado `estoque-nf/AAAA/MM/`.

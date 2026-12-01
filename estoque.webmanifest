@@ -1,0 +1,10 @@
+{
+  "name": "Estoque · Clínica TM",
+  "short_name": "Estoque TM",
+  "start_url": "./estoque.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f1ea",
+  "theme_color": "#f6f1ea",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

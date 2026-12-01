@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estoque TM">
+<meta name="theme-color" content="#f6f1ea">
+<link rel="manifest" href="estoque.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Estoque · Clínica TM</title>
+<style>
+  :root{
+    --bg:#f6f1ea; --card:#fffdf9; --ink:#2b2320; --muted:#7d716a; --line:#e6ddd3;
+    --accent:#8a5a44; --accent-ink:#fff; --soft:#f1e6dc; --ok:#2f7a4f; --okbg:#e6f2ea; --err:#b3261e; --errbg:#fbeceb; --warn:#8a5a08; --warnbg:#fbf0dc;
+    --r:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:560px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 14px}
+  header h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.01em}
+  header small{color:var(--muted)}
+  .voltar{background:none;border:0;color:var(--accent);font:inherit;font-size:17px;padding:10px 4px;min-height:44px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 12px;font-weight:600;display:flex;gap:8px;align-items:center}
+  .card h2 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;letter-spacing:0}
+  .req{color:var(--accent)}
+  label.lbl{display:block;font-size:15px;color:var(--muted);margin:12px 0 6px}
+  input[type=text],input[type=date],input[type=password],input[type=search],input[inputmode],textarea,select{
+    width:100%;font:inherit;font-size:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);display:block;max-width:100%;min-width:0}
+  input[type=date]{-webkit-appearance:none;appearance:none;min-height:54px;text-align:left}
+  select{-webkit-appearance:none;appearance:none;min-height:54px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237d716a' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:34px}
+  textarea{min-height:70px;resize:vertical}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:11px 15px;font:inherit;font-size:16px;color:var(--ink);min-height:46px}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row2>div{min-width:0}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:18px;font-weight:600;background:var(--accent);color:var(--accent-ink);min-height:56px;text-align:center}
+  .btn.sec{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+  .btn.tr{background:#fff;color:var(--accent);border:1.5px dashed var(--accent)}
+  .btn:disabled{opacity:.5}
+  .hint{font-size:14px;color:var(--muted);margin-top:8px}
+  .hide{display:none!important}
+  .screen{display:none} .screen.on{display:block}
+  .center{text-align:center;padding:40px 8px}
+  .big{font-size:48px;margin-bottom:8px}
+  .err-box{background:var(--errbg);color:var(--err);border-radius:12px;padding:12px;margin:10px 0;display:none;font-size:15px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:20px 16px calc(14px + env(safe-area-inset-bottom))}
+  .bar .in{max-width:560px;margin:0 auto}
+  .total{display:flex;justify-content:space-between;font-size:15px;color:var(--muted);margin-bottom:8px;padding:0 4px}
+  /* Início */
+  .acao{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:18px 16px;margin-bottom:12px;font:inherit;color:var(--ink);min-height:84px}
+  .acao.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  .acao .ic{font-size:30px;flex:none;width:40px;text-align:center}
+  .acao b{display:block;font-size:19px}
+  .acao span{font-size:14px;opacity:.85}
+  .alertas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 14px}
+  .al{border-radius:14px;padding:12px 14px;font-size:14px}
+  .al b{display:block;font-size:24px}
+  .al.r{background:var(--errbg);color:var(--err)} .al.a{background:var(--warnbg);color:var(--warn)} .al.g{background:var(--okbg);color:var(--ok)}
+  .ent{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .ent:last-child{border-bottom:0}
+  .ent .t{font-weight:600}
+  .ent .s{color:var(--muted);font-size:14px}
+  /* Itens da entrada */
+  .item{background:var(--soft);border-radius:14px;padding:14px;margin-bottom:10px}
+  .item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .item-top b{font-size:17px}
+  .item-top .x{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;padding:6px;min-height:36px}
+  .tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:#fff;color:var(--muted);margin-top:4px}
+  .stepper{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:center}
+  .stepper button{height:56px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:26px;color:var(--ink)}
+  .stepper input{text-align:center;font-size:22px;font-weight:700}
+  .conv{font-size:14px;color:var(--ok);margin-top:6px;font-weight:600}
+  .link{background:none;border:0;color:var(--accent);font:inherit;text-decoration:underline;padding:10px 0;min-height:44px}
+  /* Busca */
+  .res{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;font:inherit;color:var(--ink);min-height:56px}
+  .res .s{font-size:13px;color:var(--muted)}
+  .res.novo{border-style:dashed;border-color:var(--accent);color:var(--accent);font-weight:600}
+  .grp{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 2px 6px;font-weight:600}
+  /* Contagem */
+  .cont{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .cont:last-child{border-bottom:0}
+  .cont .s{font-size:13px;color:var(--muted)}
+  .cont .dif{color:var(--err);font-weight:700}
+  .cont input{text-align:center;font-size:20px;padding:12px 8px}
+  .prev img{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#eee;margin-top:12px}
+  .prev .pdf{padding:14px;background:var(--soft);border-radius:12px;margin-top:12px}
+  .ok-list{margin:16px 0 0;padding:0;list-style:none;text-align:left}
+  .ok-list li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .ck{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:16px;min-height:44px}
+  .ck input{width:22px;height:22px;flex:none}
+</style>
+</head>
+<body>
+<main>
+
+<!-- PIN -->
+<section id="tela-pin" class="screen">
+  <div class="center">
+    <div class="big">🔒</div>
+    <h1 style="font-size:22px;margin:0 0 6px">Estoque da clínica</h1>
+    <p style="color:var(--muted);margin:0 0 20px">Digite o código da clínica (o mesmo do fechamento)</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:28px;letter-spacing:.3em">
+    <div id="pin-err" class="err-box"></div>
+    <button class="btn" style="margin-top:14px" onclick="entrar()">Entrar</button>
+  </div>
+</section>
+
+<!-- INÍCIO -->
+<section id="tela-inicio" class="screen">
+  <header><h1>Estoque</h1><a href="./" class="voltar" style="text-decoration:none">Fechamento →</a></header>
+  <button class="acao pri" onclick="abrirEntrada()"><span class="ic">📦</span><div><b>Chegou mercadoria</b><span>Foto da NF e o que chegou</span></div></button>
+  <button class="acao" onclick="abrirBaixa()"><span class="ic">➖</span><div><b>Usei, descartei ou venceu</b><span>Tirar do estoque fora do fechamento</span></div></button>
+  <button class="acao" onclick="abrirContagem()"><span class="ic">🔢</span><div><b>Contagem</b><span>Conferir quanto tem na prateleira</span></div></button>
+  <div class="alertas" id="alertas"></div>
+  <div class="card">
+    <h2>Últimas entradas</h2>
+    <div id="ultimas"><div class="hint" style="margin:0">Carregando…</div></div>
+  </div>
+</section>
+
+<!-- ENTRADA -->
+<section id="tela-entrada" class="screen">
+  <header><button class="voltar" onclick="voltarInicio()">← Voltar</button><h1>Chegou mercadoria</h1><span style="width:60px"></span></header>
+
+  <div class="card">
+    <h2><span class="n">1</span>Foto da nota fiscal</h2>
+    <div class="row2">
+      <button class="btn" onclick="$('cam').click()">Tirar foto</button>
+      <button class="btn sec" onclick="$('arq').click()">Escolher arquivo</button>
+    </div>
+    <input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+    <input type="file" id="arq" accept="image/*,application/pdf" class="hide">
+    <div class="prev" id="prev"></div>
+    <label class="ck"><input type="checkbox" id="sem-nf" onchange="atualizar()">Chegou sem nota fiscal</label>
+    <label class="ck"><input type="checkbox" id="brinde">É brinde ou bonificação (sem custo)</label>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>De quem chegou?</h2>
+    <input type="text" id="forn" list="forn-lista" placeholder="Nome do fornecedor" autocapitalize="words" autocomplete="off" oninput="atualizar()">
+    <datalist id="forn-lista"></datalist>
+    <div class="chips" id="forn-chips" style="margin-top:10px"></div>
+    <label class="lbl">Dia que chegou</label>
+    <input type="date" id="data">
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>O que chegou? <span class="req">*</span></h2>
+    <div id="itens"></div>
+    <button class="btn tr" onclick="abrirBusca('entrada')">+ Adicionar produto</button>
+  </div>
+
+  <div class="card">
+    <h2>Mais detalhes (opcional)</h2>
+    <div class="row2">
+      <div><label class="lbl" style="margin-top:0">Nº da NF</label><input type="text" id="nf" inputmode="numeric"></div>
+      <div><label class="lbl" style="margin-top:0">Valor total da NF</label><input type="text" id="valor" inputmode="decimal" placeholder="R$ 0,00"></div>
+    </div>
+    <label class="lbl">Observação</label>
+    <textarea id="obs" placeholder="Ex.: chegou com caixa amassada, faltou 1 item"></textarea>
+  </div>
+  <div id="form-err" class="err-box"></div>
+
+  <div class="bar"><div class="in">
+    <div class="total"><span id="resumo-itens">Nenhum produto</span><span id="resumo-foto"></span></div>
+    <button class="btn" id="btn-salvar" onclick="salvarEntrada()">Salvar entrada</button>
+  </div></div>
+</section>
+
+<!-- BUSCA DE PRODUTO -->
+<section id="tela-busca" class="screen">
+  <header><button class="voltar" onclick="fecharBusca()">← Voltar</button><h1>Qual produto?</h1><span style="width:60px"></span></header>
+  <input type="search" id="busca" placeholder="Digite o nome, ex.: luva, toxina" autocomplete="off" oninput="desenharBusca()">
+  <div id="res-busca" style="margin-top:12px"></div>
+  <!-- cadastro rápido -->
+  <div id="box-novo" class="card hide" style="margin-top:12px">
+    <h2>Produto novo</h2>
+    <label class="lbl" style="margin-top:0">Nome</label>
+    <input type="text" id="novo-nome" autocapitalize="sentences">
+    <label class="lbl">Tipo</label>
+    <div class="chips" id="novo-cat"></div>
+    <label class="lbl">Como vocês contam ele?</label>
+    <div class="chips" id="novo-un"></div>
+    <label class="lbl">Chega em caixa ou pacote com várias unidades?</label>
+    <div class="chips" id="novo-emb"></div>
+    <div id="box-fator" class="hide">
+      <label class="lbl">Quantas vêm em cada <span id="lbl-emb">caixa</span>?</label>
+      <input type="text" id="novo-fator" inputmode="numeric" placeholder="ex.: 100">
+    </div>
+    <label class="lbl">Avisar para comprar quando tiver (opcional)</label>
+    <input type="text" id="novo-min" inputmode="numeric" placeholder="ex.: 2">
+    <div id="novo-err" class="err-box"></div>
+    <button class="btn" style="margin-top:14px" onclick="confirmarNovo()">Adicionar</button>
+  </div>
+</section>
+
+<!-- BAIXA -->
+<section id="tela-baixa" class="screen">
+  <header><button class="voltar" onclick="voltarInicio()">← Voltar</button><h1>Tirar do estoque</h1><span style="width:60px"></span></header>
+  <div class="card">
+    <h2>Produto <span class="req">*</span></h2>
+    <div id="baixa-prod"></div>
+    <button class="btn tr" id="btn-baixa-prod" onclick="abrirBusca('baixa')">Escolher produto</button>
+  </div>
+  <div class="card">
+    <h2>O que aconteceu? <span class="req">*</span></h2>
+    <div class="chips" id="baixa-tipo"></div>
+    <label class="lbl">Quantidade <span id="baixa-un"></span></label>
+    <div class="stepper"><button onclick="passoBaixa(-1)" aria-label="Menos">−</button><input id="baixa-q" inputmode="decimal" value="1"><button onclick="passoBaixa(1)" aria-label="Mais">+</button></div>
+    <div id="box-baixa-lote" class="hide"><label class="lbl">Lote</label><select id="baixa-lote"></select></div>
+    <label class="lbl">Observação (opcional)</label>
+    <input type="text" id="baixa-obs" placeholder="Ex.: frasco quebrou">
+  </div>
+  <div id="baixa-err" class="err-box"></div>
+  <div class="bar"><div class="in"><button class="btn" id="btn-baixa" onclick="salvarBaixa()">Salvar</button></div></div>
+</section>
+
+<!-- CONTAGEM -->
+<section id="tela-contagem" class="screen">
+  <header><button class="voltar" onclick="voltarInicio()">← Voltar</button><h1>Contagem</h1><span style="width:60px"></span></header>
+  <div class="hint" style="margin:-6px 2px 12px">Digite quanto tem de cada item. O que não contar, deixe em branco.</div>
+  <div class="chips" id="cont-cats" style="margin-bottom:12px"></div>
+  <div class="card" id="cont-lista"></div>
+  <div id="cont-err" class="err-box"></div>
+  <div class="bar"><div class="in"><button class="btn" id="btn-cont" onclick="salvarContagem()">Salvar contagem</button></div></div>
+</section>
+
+<!-- SUCESSO -->
+<section id="tela-ok" class="screen">
+  <div class="center">
+    <div class="big">✅</div>
+    <h1 style="font-size:22px;margin:0 0 6px" id="ok-titulo">Salvo</h1>
+    <p style="color:var(--muted);margin:0" id="ok-sub"></p>
+    <ul class="ok-list" id="ok-lista"></ul>
+    <button class="btn" style="margin-top:24px" id="ok-de-novo">Registrar outra</button>
+    <button class="btn sec" style="margin-top:10px" onclick="voltarInicio()">Voltar ao início</button>
+  </div>
+</section>
+
+</main>
+
+<script>
+const API = "https://iwhwuertqibtpocjhqnn.supabase.co/functions/v1/estoque";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3aHd1ZXJ0cWlidHBvY2pocW5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMjExMDgsImV4cCI6MjExMDY5NzEwOH0.gIzhUbjyImYDCOJI7foNzywYj0ZYaRT6kOtsERtwFrY";
+
+const CATS = [["injetaveis","Injetável"],["descartaveis","Descartável"],["anestesicos","Anestésico"],["dermocosmeticos","Dermocosmético"],["insumos","Insumo da clínica"],["escritorio","Escritório"]];
+const CAT_NOME = Object.fromEntries(CATS);
+const CAT_GRUPO = { injetaveis:"Injetáveis", descartaveis:"Descartáveis", anestesicos:"Anestésicos", dermocosmeticos:"Dermocosméticos", insumos:"Insumos da clínica", escritorio:"Escritório" };
+const UNIDADES = ["unidade","frasco","seringa","ampola","caixa","pacote"];
+const $ = (id) => document.getElementById(id);
+let DADOS = { produtos:[], fornecedores:[], entradas:[] };
+let ent, baixa, cont = { cat:"todos", v:{} }, buscaModo = "entrada", novoP = null, seq = 0;
+
+function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
+const pin = () => { try { return localStorage.getItem("tm_pin") || ""; } catch { return ""; } };
+async function api(acao, opts={}){
+  const r = await fetch(`${API}?acao=${acao}`, { ...opts, headers: { "x-app-pin": pin(), "authorization": `Bearer ${ANON}`, "apikey": ANON, ...(opts.headers||{}) } });
+  const j = await r.json().catch(()=>({erro:"Resposta inválida do servidor"}));
+  if(!r.ok){ const e=new Error(j.erro||`Erro ${r.status}`); e.status=r.status; throw e; }
+  return j;
+}
+function tela(n){ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on", s.id===`tela-${n}`)); scrollTo(0,0); }
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function hojeISO(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+const dataCurta = (iso) => iso ? `${iso.slice(8,10)}/${iso.slice(5,7)}/${iso.slice(2,4)}` : "";
+const num = (s) => { const v=parseFloat(String(s??"").replace(/\./g,"").replace(",",".")); return isNaN(v)?0:v; };
+const numDec = (s) => { const v=parseFloat(String(s??"").replace(",",".")); return isNaN(v)?0:v; };
+const fmtN = (v) => (Math.round(Number(v)*100)/100).toLocaleString("pt-BR");
+function plural(q, un){ un=un||"unidade"; return `${fmtN(q)} ${Number(q)===1||/s$/.test(un)?un:(un.endsWith("ão")?un.slice(0,-2)+"ões":un+"s")}`; }
+function parseBRL(s){ const d=String(s||"").replace(/\D/g,""); return d?Number(d)/100:0; }
+function fmtBRL(v){ return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function mascara(el){ el.addEventListener("input",()=>{ const v=parseBRL(el.value); el.value=v?fmtBRL(v):""; }); }
+function chips(cont, itens, atual, onPick){
+  cont.innerHTML="";
+  itens.forEach(([v,t])=>{ const b=document.createElement("button"); b.type="button"; b.className="chip"+(v===atual?" on":""); b.textContent=t; b.onclick=()=>onPick(v); cont.appendChild(b); });
+}
+function prod(id){ return DADOS.produtos.find(p=>p.produto_id===id); }
+
+// ---------- Início ----------
+async function carregar(){
+  try{ DADOS = await api("listas"); }
+  catch(e){ if(e.status===401){ sair(); return; } $("ultimas").innerHTML=`<div class="hint" style="margin:0;color:var(--err)">Não carregou: ${esc(e.message)}</div>`; return; }
+  desenharInicio();
+}
+function desenharInicio(){
+  const P=DADOS.produtos;
+  const comprar=P.filter(p=>["acabou","comprar","atencao"].includes(p.situacao)).length;
+  const vence=P.filter(p=>p.lotes.some(l=>l.validade && (new Date(l.validade)-new Date(hojeISO()))/864e5<=60)).length;
+  const contar=P.filter(p=>p.situacao==="contar").length;
+  $("alertas").innerHTML =
+    `<div class="al ${comprar?"r":"g"}"><b>${comprar}</b>para comprar</div>`+
+    `<div class="al ${vence?"a":"g"}"><b>${vence}</b>vencendo em 60 dias</div>`+
+    (contar?`<div class="al a" style="grid-column:1/-1"><b>${contar}</b>itens nunca contados. Faça a primeira contagem para o sistema saber o que tem.</div>`:"");
+  const E=DADOS.entradas||[];
+  $("ultimas").innerHTML = E.length ? E.map(e=>`<div class="ent"><div class="t">${dataCurta(e.data)} · ${esc(e.fornecedor||"Sem fornecedor")}${e.nf?` · NF ${esc(e.nf)}`:""}</div>
+    <div class="s">${e.itens.map(i=>`${esc(i.nome)}: ${plural(i.quantidade,i.unidade)}`).join(" · ")}${e.bonificacao?" · bonificação":""}${e.foto?"":" · sem foto"}</div></div>`).join("")
+    : `<div class="hint" style="margin:0">Nenhuma entrada ainda.</div>`;
+}
+function voltarInicio(){ tela("inicio"); carregar(); }
+
+// ---------- Entrada ----------
+function abrirEntrada(){
+  ent = { id:uuid(), itens:[], arquivo:null };
+  ["forn","nf","valor","obs","cam","arq"].forEach(i=>$(i).value="");
+  $("sem-nf").checked=false; $("brinde").checked=false; $("data").value=hojeISO();
+  $("prev").innerHTML=""; $("form-err").style.display="none";
+  $("forn-lista").innerHTML = DADOS.fornecedores.map(f=>`<option value="${esc(f)}">`).join("");
+  chips($("forn-chips"), DADOS.fornecedores.slice(0,6).map(f=>[f,f]), null, (v)=>{ $("forn").value=v; desenharFornChips(); atualizar(); });
+  desenharItens(); atualizar(); tela("entrada");
+}
+function desenharFornChips(){ const v=$("forn").value; [...$("forn-chips").children].forEach(b=>b.classList.toggle("on", b.textContent===v)); }
+async function escolherArquivo(file){
+  if(!file) return;
+  const prev=$("prev");
+  if(file.type==="application/pdf"){ ent.arquivo=file; prev.innerHTML=`<div class="pdf">📄 ${esc(file.name)}</div>`; atualizar(); return; }
+  prev.innerHTML='<div class="hint">Preparando foto…</div>';
+  try{ ent.arquivo = await comprimir(file); }catch{ ent.arquivo=file; }
+  prev.innerHTML=`<img src="${URL.createObjectURL(ent.arquivo)}" alt="Foto da NF">`; atualizar();
+}
+function comprimir(file, max=1800, q=.82){
+  return new Promise((ok,ko)=>{ const img=new Image(); img.onload=()=>{ const s=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>b?ok(new File([b],"nf.jpg",{type:"image/jpeg"})):ko(),"image/jpeg",q); }; img.onerror=ko; img.src=URL.createObjectURL(file); });
+}
+// unidade em que a secretária digita a quantidade
+function infoItem(it){
+  if(it.produto_id){ const p=prod(it.produto_id)||{}; return { nome:p.nome, un:p.unidade, unC:p.unidade_compra, fator:Number(p.fator_compra)||1, lote:p.controla_lote, cat:p.categoria, novo:false }; }
+  const n=it.novo; return { nome:n.nome, un:n.unidade, unC:n.unidade_compra, fator:Number(n.fator_compra)||1, lote:["injetaveis","anestesicos"].includes(n.categoria), cat:n.categoria, novo:true };
+}
+function desenharItens(){
+  $("itens").innerHTML = ent.itens.map(it=>{
+    const i=infoItem(it); const unE=i.unC||i.un; const q=numDec(it.q);
+    const mostraLote = i.lote || it.verLote;
+    return `<div class="item">
+      <div class="item-top"><div><b>${esc(i.nome)}</b><br><span class="tag">${esc(CAT_NOME[i.cat]||"")}${i.novo?" · novo":""}</span></div><button class="x" onclick="tirarItem(${it.k})">Remover</button></div>
+      <label class="lbl">Quantas ${esc(plural(2,unE).replace(/^2 /,""))} chegaram?</label>
+      <div class="stepper"><button onclick="passo(${it.k},-1)" aria-label="Menos">−</button><input inputmode="decimal" value="${esc(it.q)}" oninput="setItem(${it.k},'q',this.value,true)"><button onclick="passo(${it.k},1)" aria-label="Mais">+</button></div>
+      ${i.unC && i.fator>1 && q>0 ? `<div class="conv">Entra no estoque: ${plural(q*i.fator,i.un)}</div>`:""}
+      ${mostraLote ? `<div class="row2"><div><label class="lbl">Lote${i.lote?' <span class="req">*</span>':""}</label><input type="text" value="${esc(it.lote)}" oninput="setItem(${it.k},'lote',this.value)" autocapitalize="characters"></div>
+        <div><label class="lbl">Validade${i.lote?' <span class="req">*</span>':""}</label><input type="date" value="${esc(it.validade)}" oninput="setItem(${it.k},'validade',this.value)"></div></div>`
+        : `<button class="link" onclick="verLote(${it.k})">Tem lote e validade?</button>`}
+      <label class="lbl">Valor deste produto na NF (opcional)</label>
+      <input type="text" inputmode="decimal" value="${it.valor?fmtBRL(it.valor):""}" placeholder="R$ 0,00" oninput="setValor(${it.k},this)">
+    </div>`;
+  }).join("");
+  atualizar();
+}
+function achar(k){ return ent.itens.find(x=>x.k===k); }
+function setItem(k,campo,v,redesenhaConv){ const it=achar(k); if(!it) return; it[campo]=v; if(redesenhaConv){ const box=[...$("itens").children][ent.itens.indexOf(it)]; const i=infoItem(it); const q=numDec(v);
+  let c=box.querySelector(".conv"); if(i.unC && i.fator>1 && q>0){ if(!c){ c=document.createElement("div"); c.className="conv"; box.querySelector(".stepper").after(c);} c.textContent=`Entra no estoque: ${plural(q*i.fator,i.un)}`; } else if(c) c.remove(); }
+  atualizar(); }
+function setValor(k,el){ const v=parseBRL(el.value); el.value=v?fmtBRL(v):""; const it=achar(k); if(it) it.valor=v; }
+function passo(k,d){ const it=achar(k); if(!it) return; it.q=String(Math.max(0,numDec(it.q)+d)); desenharItens(); }
+function verLote(k){ const it=achar(k); if(it){ it.verLote=true; desenharItens(); } }
+function tirarItem(k){ ent.itens=ent.itens.filter(x=>x.k!==k); desenharItens(); }
+function atualizar(){
+  if(!ent) return;
+  const n=ent.itens.length;
+  $("resumo-itens").textContent = n ? `${n} ${n===1?"produto":"produtos"}` : "Nenhum produto";
+  $("resumo-foto").textContent = ent.arquivo ? "com foto da NF" : ($("sem-nf").checked ? "sem NF" : "falta a foto");
+  desenharFornChips();
+}
+function faltasEntrada(){
+  const f=[];
+  if(!ent.arquivo && !$("sem-nf").checked) f.push("foto da NF (ou marque que chegou sem nota)");
+  if(!ent.itens.length) f.push("pelo menos um produto");
+  ent.itens.forEach(it=>{ const i=infoItem(it);
+    if(!(numDec(it.q)>0)) f.push(`quantidade de ${i.nome}`);
+    if(i.lote && (!String(it.lote||"").trim() || !it.validade)) f.push(`lote e validade de ${i.nome}`); });
+  return f;
+}
+async function salvarEntrada(){
+  $("form-err").style.display="none";
+  const f=faltasEntrada();
+  if(f.length){ erroEm("form-err","Falta: "+f.join(", ")+"."); return; }
+  const btn=$("btn-salvar"); btn.disabled=true; btn.textContent="Salvando…";
+  const dados = { id:ent.id, data_chegada:$("data").value||hojeISO(), fornecedor:$("forn").value.trim(), nf_numero:$("nf").value.trim(),
+    valor_total: parseBRL($("valor").value)||"", bonificacao: $("brinde").checked, sem_nf: $("sem-nf").checked, obs:$("obs").value.trim(),
+    itens: ent.itens.map(it=>({ produto_id: it.produto_id||null, novo: it.novo||undefined, quantidade: numDec(it.q), lote: String(it.lote||"").trim(), validade: it.validade||"", valor: it.valor||"" })) };
+  try{
+    const fd=new FormData(); fd.append("dados",JSON.stringify(dados)); if(ent.arquivo) fd.append("foto",ent.arquivo,ent.arquivo.name||"nf.jpg");
+    const r=await api("entrada",{method:"POST",body:fd});
+    $("ok-titulo").textContent = r.repetido ? "Essa entrada já estava salva" : "Entrada salva";
+    $("ok-sub").textContent = `${dataCurta(dados.data_chegada)}${dados.fornecedor?` · ${dados.fornecedor}`:""}`;
+    $("ok-lista").innerHTML = (r.itens||[]).map(i=>`<li><b style="color:var(--ok)">+ ${plural(i.quantidade,i.unidade)}</b> ${esc(i.nome)}</li>`).join("") + `<li>Foto da NF: ${ent.arquivo?"<b style='color:var(--ok)'>guardada</b>":"sem nota"}</li>`;
+    $("ok-de-novo").textContent="Registrar outra entrada"; $("ok-de-novo").onclick=()=>abrirEntrada();
+    tela("ok"); carregar();
+  }catch(e){
+    if(e.status===401){ sair(); return; }
+    erroEm("form-err", e.message.includes("Failed to fetch") ? "Sem internet. Confira a conexão e toque em Salvar de novo." : e.message);
+  }finally{ btn.disabled=false; btn.textContent="Salvar entrada"; }
+}
+function erroEm(id,msg){ const b=$(id); b.textContent=msg; b.style.display="block"; b.scrollIntoView({behavior:"smooth",block:"center"}); }
+
+// ---------- Busca de produto ----------
+function abrirBusca(modo){ buscaModo=modo; $("busca").value=""; $("box-novo").classList.add("hide"); desenharBusca(); tela("busca"); setTimeout(()=>$("busca").focus(),50); }
+function fecharBusca(){ tela(buscaModo==="baixa"?"baixa":"entrada"); }
+const semAcento = (s) => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+function desenharBusca(){
+  const t=semAcento($("busca").value.trim());
+  const lista=DADOS.produtos.filter(p=>!t || semAcento(p.nome).includes(t));
+  const exato=DADOS.produtos.some(p=>semAcento(p.nome)===t);
+  let html="";
+  const ordem=["injetaveis","anestesicos","descartaveis","dermocosmeticos","insumos","escritorio"];
+  ordem.forEach(c=>{ const g=lista.filter(p=>p.categoria===c); if(!g.length) return;
+    html+=`<div class="grp">${CAT_GRUPO[c]}</div>`+g.map(p=>`<button class="res" onclick="escolher(${p.produto_id})"><span>${esc(p.nome)}</span><span class="s">${p.tem_registro?`tem ${plural(p.saldo,p.unidade)}`:"não contado"}</span></button>`).join(""); });
+  if(buscaModo==="entrada" && t.length>=2 && !exato){
+    const bt=`<button class="res novo" onclick="novoProduto()">+ Não está na lista: cadastrar "${esc($("busca").value.trim())}"</button>`;
+    html = lista.length ? html + `<div style="margin-top:14px">${bt}</div>` : bt;
+  }
+  if(!html) html=`<div class="hint">${buscaModo==="entrada"?"Digite o nome para buscar ou cadastrar.":"Nenhum produto encontrado."}</div>`;
+  $("res-busca").innerHTML=html;
+}
+function escolher(id){
+  if(buscaModo==="baixa"){ baixa.produto_id=id; desenharBaixa(); tela("baixa"); return; }
+  const p=prod(id);
+  ent.itens.push({ k:++seq, produto_id:id, q:"1", lote:"", validade:"", valor:0, verLote:false });
+  desenharItens(); tela("entrada");
+  setTimeout(()=>{ const c=$("itens").lastElementChild; if(c) c.scrollIntoView({behavior:"smooth",block:"center"}); },60);
+}
+function novoProduto(){
+  novoP = { nome:$("busca").value.trim().replace(/^./,c=>c.toUpperCase()), categoria:null, unidade:"unidade", unidade_compra:"", fator_compra:"", minimo:"" };
+  $("novo-nome").value=novoP.nome; $("novo-fator").value=""; $("novo-min").value=""; $("novo-err").style.display="none";
+  desenharNovo(); $("box-novo").classList.remove("hide"); $("res-busca").innerHTML="";
+  $("box-novo").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function desenharNovo(){
+  chips($("novo-cat"), CATS, novoP.categoria, v=>{ novoP.categoria=v; if(["injetaveis","anestesicos"].includes(v) && novoP.unidade==="unidade") novoP.unidade="frasco"; desenharNovo(); });
+  chips($("novo-un"), UNIDADES.map(u=>[u,u]), novoP.unidade, v=>{ novoP.unidade=v; desenharNovo(); });
+  chips($("novo-emb"), [["","Não, vem solto"],["caixa","Caixa"],["pacote","Pacote"]], novoP.unidade_compra, v=>{ novoP.unidade_compra=v; desenharNovo(); });
+  $("box-fator").classList.toggle("hide", !novoP.unidade_compra); $("lbl-emb").textContent=novoP.unidade_compra||"caixa";
+}
+function confirmarNovo(){
+  novoP.nome=$("novo-nome").value.trim();
+  const f=[];
+  if(novoP.nome.length<2) f.push("nome");
+  if(!novoP.categoria) f.push("tipo");
+  const fator=num($("novo-fator").value);
+  if(novoP.unidade_compra && !(fator>1)) f.push(`quantas vêm em cada ${novoP.unidade_compra}`);
+  if(f.length){ erroEm("novo-err","Falta: "+f.join(", ")+"."); return; }
+  const novo={ nome:novoP.nome, categoria:novoP.categoria, unidade:novoP.unidade, unidade_compra:novoP.unidade_compra||"", fator_compra: novoP.unidade_compra?fator:1, minimo: $("novo-min").value?num($("novo-min").value):"" };
+  ent.itens.push({ k:++seq, novo, q:"1", lote:"", validade:"", valor:0, verLote:false });
+  desenharItens(); tela("entrada");
+}
+
+// ---------- Baixa ----------
+function abrirBaixa(){
+  baixa={ produto_id:null, tipo:"uso" };
+  $("baixa-q").value="1"; $("baixa-obs").value=""; $("baixa-err").style.display="none";
+  desenharBaixa(); tela("baixa");
+}
+function desenharBaixa(){
+  const p=baixa.produto_id?prod(baixa.produto_id):null;
+  $("baixa-prod").innerHTML = p ? `<div class="item" style="margin-bottom:10px"><b>${esc(p.nome)}</b><div class="hint" style="margin-top:4px">${p.tem_registro?`Tem ${plural(p.saldo,p.unidade)}`:"Ainda não contado"}</div></div>` : "";
+  $("btn-baixa-prod").textContent = p ? "Trocar produto" : "Escolher produto";
+  $("baixa-un").textContent = p ? `(${plural(2,p.unidade).replace(/^2 /,"")})` : "";
+  chips($("baixa-tipo"), [["uso","Usei"],["descarte","Descartei / quebrou"],["vencido","Venceu"]], baixa.tipo, v=>{ baixa.tipo=v; desenharBaixa(); });
+  const lotes=p?p.lotes:[];
+  $("box-baixa-lote").classList.toggle("hide", !lotes.length);
+  $("baixa-lote").innerHTML = lotes.map(l=>`<option value="${esc(l.lote)}">${esc(l.lote)}${l.validade?` · vence ${dataCurta(l.validade)}`:""} · tem ${fmtN(l.saldo)}</option>`).join("") + (lotes.length?`<option value="">Não sei o lote</option>`:"");
+}
+function passoBaixa(d){ $("baixa-q").value=String(Math.max(0,numDec($("baixa-q").value)+d)); }
+async function salvarBaixa(){
+  $("baixa-err").style.display="none";
+  if(!baixa.produto_id){ erroEm("baixa-err","Escolha o produto."); return; }
+  const q=numDec($("baixa-q").value); if(!(q>0)){ erroEm("baixa-err","Quantidade precisa ser maior que zero."); return; }
+  const btn=$("btn-baixa"); btn.disabled=true; btn.textContent="Salvando…";
+  try{
+    await api("baixa",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ produto_id:baixa.produto_id, quantidade:q, tipo:baixa.tipo, lote:$("baixa-lote").value||"", obs:$("baixa-obs").value.trim() })});
+    const p=prod(baixa.produto_id);
+    $("ok-titulo").textContent="Baixa salva"; $("ok-sub").textContent=`${{uso:"Usei",descarte:"Descartei",vencido:"Venceu"}[baixa.tipo]}: ${plural(q,p.unidade)} de ${p.nome}`;
+    $("ok-lista").innerHTML=""; $("ok-de-novo").textContent="Tirar outro produto"; $("ok-de-novo").onclick=()=>abrirBaixa();
+    tela("ok"); carregar();
+  }catch(e){ if(e.status===401){ sair(); return; } erroEm("baixa-err", e.message); }
+  finally{ btn.disabled=false; btn.textContent="Salvar"; }
+}
+
+// ---------- Contagem ----------
+function abrirContagem(){ cont={ cat:"todos", v:{} }; $("cont-err").style.display="none"; desenharContagem(); tela("contagem"); }
+function desenharContagem(){
+  const cats=[["todos","Todos"]].concat(Object.keys(CAT_GRUPO).filter(c=>DADOS.produtos.some(p=>p.categoria===c)).map(c=>[c,CAT_GRUPO[c]]));
+  chips($("cont-cats"), cats, cont.cat, v=>{ cont.cat=v; desenharContagem(); });
+  const lista=DADOS.produtos.filter(p=>cont.cat==="todos"||p.categoria===cont.cat);
+  $("cont-lista").innerHTML = lista.length ? lista.map(p=>`<div class="cont"><div><div>${esc(p.nome)}</div><div class="s" id="cs-${p.produto_id}">${subCont(p)}</div></div>
+    <input inputmode="decimal" placeholder="${esc(p.unidade)}" value="${esc(cont.v[p.produto_id]??"")}" oninput="setCont(${p.produto_id},this.value)" aria-label="Quantidade de ${esc(p.nome)}"></div>`).join("")
+    : `<div class="hint" style="margin:0">Nenhum produto.</div>`;
+  atualizarCont();
+}
+function subCont(p){
+  const v=cont.v[p.produto_id];
+  let t = p.tem_registro ? `Sistema: ${plural(p.saldo,p.unidade)}` : "Primeira contagem";
+  if(v!==undefined && v!=="" && p.tem_registro){ const d=numDec(v)-Number(p.saldo); if(Math.abs(d)>=Math.max(1,Number(p.saldo)*0.2)) t+=` · <span class="dif">diferença de ${d>0?"+":""}${fmtN(d)}</span>`; }
+  return t;
+}
+function setCont(id,v){ cont.v[id]=v; const p=prod(id); const el=$(`cs-${id}`); if(el) el.innerHTML=subCont(p); atualizarCont(); }
+function atualizarCont(){ const n=Object.values(cont.v).filter(v=>v!=="").length; $("btn-cont").textContent = n?`Salvar contagem (${n} ${n===1?"item":"itens"})`:"Salvar contagem"; }
+async function salvarContagem(){
+  $("cont-err").style.display="none";
+  const itens=Object.entries(cont.v).filter(([,v])=>v!=="").map(([id,v])=>({ produto_id:Number(id), contado:numDec(v) }));
+  if(!itens.length){ erroEm("cont-err","Digite a quantidade de pelo menos um item."); return; }
+  const btn=$("btn-cont"); btn.disabled=true; btn.textContent="Salvando…";
+  try{
+    await api("contagem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ itens })});
+    $("ok-titulo").textContent="Contagem salva"; $("ok-sub").textContent=`${itens.length} ${itens.length===1?"item contado":"itens contados"}`;
+    $("ok-lista").innerHTML=""; $("ok-de-novo").textContent="Contar mais itens"; $("ok-de-novo").onclick=async()=>{ await carregar(); abrirContagem(); };
+    tela("ok"); carregar();
+  }catch(e){ if(e.status===401){ sair(); return; } erroEm("cont-err", e.message); }
+  finally{ btn.disabled=false; atualizarCont(); }
+}
+
+// ---------- PIN ----------
+async function entrar(){
+  const v=$("pin").value.trim(); if(!v) return;
+  try{ localStorage.setItem("tm_pin",v); }catch{}
+  try{ await api("ping"); $("pin-err").style.display="none"; iniciar(); }
+  catch(e){ $("pin-err").textContent = e.status===401?"Código errado.":e.message; $("pin-err").style.display="block"; }
+}
+function sair(){ try{ localStorage.removeItem("tm_pin"); }catch{} tela("pin"); }
+function iniciar(){ tela("inicio"); carregar(); }
+
+$("cam").onchange=(e)=>escolherArquivo(e.target.files[0]);
+$("arq").onchange=(e)=>escolherArquivo(e.target.files[0]);
+$("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });
+mascara($("valor"));
+pin() ? iniciar() : tela("pin");
+</script>
+</body>
+</html>
