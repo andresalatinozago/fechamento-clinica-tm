@@ -153,7 +153,7 @@ function confirmar(titulo, html, botao = "Confirmar") {
 }
 
 // ---------- casca ----------
-const TELAS = [["agenda", "Agenda"], ["atendimentos", "Atendimentos"], ["pacientes", "Pacientes"], ["notas", "Notas fiscais"], ["estoque", "Estoque"]];
+const TELAS = [["agenda", "Agenda"], ["conferencia", "Conferir agenda"], ["atendimentos", "Atendimentos"], ["pacientes", "Pacientes"], ["notas", "Notas fiscais"], ["estoque", "Estoque"]];
 function telaPin(msg = "") {
   $("#raiz").innerHTML = `<div class="pinbox"><h1>Clínica TM</h1><p class="sub">Digite o código da clínica (o mesmo do app de fechamento).</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Código da clínica">
@@ -175,7 +175,7 @@ function rota() {
   const k = (location.hash.slice(1).split("/")[0]) || "agenda";
   const t = TELAS.find((x) => x[0] === k) ? k : "agenda";
   casca(t);
-  ({ agenda: telaAgenda, atendimentos: telaAtendimentos, pacientes: telaPacientes, notas: telaNotas, estoque: telaEstoque })[t]();
+  ({ agenda: telaAgenda, conferencia: telaConferencia, atendimentos: telaAtendimentos, pacientes: telaPacientes, notas: telaNotas, estoque: telaEstoque })[t]();
 }
 function iniciar() { window.onhashchange = rota; rota(); }
 
@@ -252,6 +252,51 @@ async function telaAgenda() {
   document.querySelectorAll("[data-env]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await api("envio", {}, { id: Number(b.dataset.env), tipo: b.dataset.tipo, marcar: b.dataset.m === "1" }); telaAgenda(); } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+
+// ---------- CONFERIR AGENDA ----------
+const CF = { todos: false };
+const SITCF = {
+  falta: ["Não está no Amigo", "c-err"], ainda_ativo: ["Pediu para desmarcar e o horário segue no Amigo", "c-err"],
+  horario_diferente: ["No Amigo com outro horário", "c-warn"], outra_data: ["No Amigo em outra data", "c-warn"],
+  desmarcado_no_amigo: ["Desmarcado no Amigo", "c-warn"], ok: ["Confere", "c-ok"],
+};
+const quando = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?";
+async function telaConferencia(atualizar) {
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Combinados no WhatsApp x agenda do Amigo</span><h1>Conferir agenda</h1></div>
+    <button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o Amigo agora… leva uns 10 segundos" : "Carregando…"}</div>`;
+  $("#cfat").onclick = () => telaConferencia(true);
+  if (atualizar) {
+    $("#cfat").disabled = true;
+    try { await api("atualizar_agenda", {}, {}); await new Promise((r) => setTimeout(r, 10000)); } catch (e) { toast(e.message); }
+  }
+  let d;
+  try { d = await api("conferencia"); } catch (e) { const x = $("#cf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const it = d.itens || [];
+  const prob = it.filter((x) => x.situacao !== "ok");
+  const v = CF.todos ? it : prob;
+  const am = (x) => (x.amigo || []).filter((a) => a.dia >= hoje() || a.dia === x.dia).map((a) => `<span class="chip ${a.status === "desmarcou" ? "c-err" : "c-gray"}" style="margin:2px 4px 2px 0">${ddmm(a.dia)} ${a.hora} · ${esc(cap(a.status))}</span>`).join("") || `<span class="sub">nada</span>`;
+  $("#cf").outerHTML = `<div id="cf" style="display:flex;flex-direction:column;gap:12px">
+    <section class="card" style="display:flex;flex-direction:column;gap:4px">
+      <span class="sub">Leitura do WhatsApp: <b>${quando(d.varredura_em)}</b> (feita pelo Claude quando vocês pedem) · Amigo lido em <b>${quando(d.amigo_em)}</b></span>
+      <span class="sub">O botão Atualizar puxa o Amigo e refaz a comparação. Para ler as conversas de novo, peça ao Claude: "conferir agendamentos do WhatsApp".</span>
+    </section>
+    <div class="kpis"><div class="kpi"><span>Para resolver</span><b style="color:${prob.length ? "var(--err)" : "var(--acc2)"}">${prob.length}</b></div>
+      <div class="kpi"><span>Agendados no WhatsApp</span><b>${it.filter((x) => x.tipo === "agendou").length}</b></div>
+      <div class="kpi"><span>Pedidos de desmarcar</span><b>${it.filter((x) => x.tipo === "desmarcou").length}</b></div></div>
+    <div class="row"><button class="pill ${CF.todos ? "" : "on"}" data-cf="0">Só o que falta resolver</button><button class="pill ${CF.todos ? "on" : ""}" data-cf="1">Todos</button></div>
+    <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Combinado no WhatsApp</th><th>No Amigo</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${v.map((x) => { const s = SITCF[x.situacao] || [x.situacao, "c-gray"]; return `<tr><td data-l="Paciente"><b>${esc(x.nome)}</b><div class="sub">${esc(x.telefone)}</div></td>
+      <td data-l="Combinado no WhatsApp">${x.tipo === "agendou" ? `<b>${SEM[dow(x.dia)]} ${ddmm(x.dia)}${x.hora ? " às " + esc(x.hora) : ""}</b>` : `<b>Pediu para desmarcar</b>`}<div class="sub">"${esc(x.trecho || "")}" · ${quando(x.mensagem_em)}</div></td>
+      <td data-l="No Amigo">${am(x)}</td><td data-l="Situação"><span class="chip ${s[1]}">${esc(s[0])}</span></td>
+      <td>${x.situacao !== "ok" ? `<button class="btn sm" data-res="${x.id}">Resolvido</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`
+    : `<p class="empty">${it.length ? "Tudo que foi combinado no WhatsApp está no Amigo." : "Nenhuma leitura do WhatsApp ainda."}</p>`}</section></div>`;
+  document.querySelectorAll("[data-cf]").forEach((b) => b.onclick = () => { CF.todos = b.dataset.cf === "1"; telaConferencia(); });
+  document.querySelectorAll("[data-res]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api("conferencia_resolver", {}, { id: Number(b.dataset.res) }); telaConferencia(); } catch (e) { toast(e.message); b.disabled = false; }
   });
 }
 

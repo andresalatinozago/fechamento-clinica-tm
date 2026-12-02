@@ -18,6 +18,8 @@
 //   POST ?acao=minimo           {produto_id, minimo}
 //   GET  ?acao=compras_ml
 //   POST ?acao=atualizar_agenda  pede ao espelho do Amigo uma leitura agora
+//   GET  ?acao=conferencia       combinados do WhatsApp (gravados pelo Claude) x agenda do Amigo
+//   POST ?acao=conferencia_resolver {id}
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -82,6 +84,13 @@ Deno.serve(async (req) => {
       case "atualizar_agenda": {
         await rpc("sync_amigo_agora", { params: "" });
         return json({ ok: true });
+      }
+
+      case "conferencia":
+        return json(await rpc("sistema_conferencia", {}));
+      case "conferencia_resolver": {
+        if (!Number(corpo.id)) return json({ erro: "id inválido" }, 400);
+        return json(await rpc("sistema_conferencia_resolver", { p_id: Number(corpo.id), p_por: por }));
       }
 
       case "atendimentos": {
