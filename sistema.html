@@ -266,11 +266,12 @@ const quando = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "Ameri
 async function telaConferencia(atualizar) {
   const T = $("#tela");
   T.innerHTML = `<div class="top"><div><span class="sub">Combinados no WhatsApp x agenda do Amigo</span><h1>Conferir agenda</h1></div>
-    <button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o Amigo agora… leva uns 10 segundos" : "Carregando…"}</div>`;
+    <button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o WhatsApp e o Amigo agora… leva até 1 minuto" : "Carregando…"}</div>`;
   $("#cfat").onclick = () => telaConferencia(true);
   if (atualizar) {
     $("#cfat").disabled = true;
-    try { await api("atualizar_agenda", {}, {}); await new Promise((r) => setTimeout(r, 10000)); } catch (e) { toast(e.message); }
+    const [w] = await Promise.allSettled([api("conferencia_varrer", {}, {}), api("atualizar_agenda", {}, {}), new Promise((r) => setTimeout(r, 10000))]);
+    if (w.status === "rejected") toast("WhatsApp: " + w.reason.message); else toast(`WhatsApp lido: ${w.value.conversas} conversas, ${w.value.gravados} novidades`);
   }
   let d;
   try { d = await api("conferencia"); } catch (e) { const x = $("#cf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
@@ -280,8 +281,8 @@ async function telaConferencia(atualizar) {
   const am = (x) => (x.amigo || []).filter((a) => a.dia >= hoje() || a.dia === x.dia).map((a) => `<span class="chip ${a.status === "desmarcou" ? "c-err" : "c-gray"}" style="margin:2px 4px 2px 0">${ddmm(a.dia)} ${a.hora} · ${esc(cap(a.status))}</span>`).join("") || `<span class="sub">nada</span>`;
   $("#cf").outerHTML = `<div id="cf" style="display:flex;flex-direction:column;gap:12px">
     <section class="card" style="display:flex;flex-direction:column;gap:4px">
-      <span class="sub">Leitura do WhatsApp: <b>${quando(d.varredura_em)}</b> (feita pelo Claude quando vocês pedem) · Amigo lido em <b>${quando(d.amigo_em)}</b></span>
-      <span class="sub">O botão Atualizar puxa o Amigo e refaz a comparação. Para ler as conversas de novo, peça ao Claude: "conferir agendamentos do WhatsApp".</span>
+      <span class="sub">WhatsApp lido em <b>${quando(d.varredura_em)}</b> · Amigo lido em <b>${quando(d.amigo_em)}</b></span>
+      <span class="sub">O botão Atualizar lê as conversas dos dois WhatsApps e o Amigo na hora e refaz a comparação. Só lê: não envia nada.</span>
     </section>
     <div class="kpis"><div class="kpi"><span>Para resolver</span><b style="color:${prob.length ? "var(--err)" : "var(--acc2)"}">${prob.length}</b></div>
       <div class="kpi"><span>Agendados no WhatsApp</span><b>${it.filter((x) => x.tipo === "agendou").length}</b></div>

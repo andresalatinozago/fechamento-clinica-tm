@@ -47,7 +47,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     where u.resolvido_em is null
   )
   select jsonb_build_object(
-    'varredura_em', (select max(varredura_em) from conferencia_whatsapp),
+    'varredura_em', greatest((select max(varredura_em) from conferencia_whatsapp),
+                             (select max(terminado_em) from ops.sync_runs where fonte = 'whatsapp' and ok)),
     'amigo_em', sistema_ultima_sync(),
     'itens', coalesce(jsonb_agg(x order by (x->>'ordem')::int, x->>'dia', x->>'nome'), '[]'::jsonb))
   from (

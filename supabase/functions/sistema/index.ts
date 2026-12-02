@@ -20,6 +20,7 @@
 //   POST ?acao=atualizar_agenda  pede ao espelho do Amigo uma leitura agora
 //   GET  ?acao=conferencia       combinados do WhatsApp (gravados pelo Claude) x agenda do Amigo
 //   POST ?acao=conferencia_resolver {id}
+//   POST ?acao=conferencia_varrer  lê o WhatsApp agora (Edge Function conferir-whatsapp, só leitura)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -88,6 +89,14 @@ Deno.serve(async (req) => {
 
       case "conferencia":
         return json(await rpc("sistema_conferencia", {}));
+      case "conferencia_varrer": {
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/conferir-whatsapp`, {
+          method: "POST", headers: { "content-type": "application/json", "x-admin-key": await segredo("ADMIN_KEY") }, body: "{}",
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.ok === false) return json({ ok: false, erro: j.erro || `Leitura do WhatsApp falhou (${r.status})` }, 502);
+        return json(j);
+      }
       case "conferencia_resolver": {
         if (!Number(corpo.id)) return json({ erro: "id inválido" }, 400);
         return json(await rpc("sistema_conferencia_resolver", { p_id: Number(corpo.id), p_por: por }));
