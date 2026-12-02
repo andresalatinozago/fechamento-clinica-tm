@@ -1,6 +1,6 @@
 // Edge Function "nf-entrega" · Clínica TM
 // Último passo da rotina automática de NF ("Emitir agora" no app de fechamento):
-//   1. manda NF e recibo (links amgo.app) no WhatsApp de Pacientes, pelo Metrics, no horário comercial;
+//   1. manda NF e recibo (links amgo.app) no WhatsApp de Pacientes, pela API REST do Metrics, no horário comercial;
 //   2. atualiza a planilha: coluna "notas fiscais" e "Última NF emitida" do Controle e a linha da nota na aba "Notas fiscais AAAA";
 //   3. avisa a equipe quando alguma etapa falhou.
 // Chamada pelo banco (nf_entregar, com x-admin-key) no fim do workflow nf-auto e pela rotina horária nf-entrega-pendentes.
@@ -49,47 +49,41 @@ interface Nota {
 const rotuloNF = (n: Nota) => `NF ${n.numero} (${n.tipo})`;
 const pronta = (n: Nota) => n.emissao_status === "emitida" && !!n.amigo_nf_link && (!n.com_recibo || !!n.amigo_recibo_link);
 
-// ---------- Metrics (MCP) ----------
-let sessao: string | null = null; let rid = 1;
-async function mcp(method: string, params: unknown = {}, notif = false) {
+// ---------- Metrics (API REST v1, token de integração da empresa) ----------
+// Permissões do token: Ver conversas + Responder conversas, só a conta Dra Thaissa Montenegro.
+async function api(path: string, init: RequestInit = {}) {
   const t = await segredo("METRICS_CHAT_TOKEN");
-  const h: Record<string, string> = { authorization: `Bearer ${t}`, "content-type": "application/json", accept: "application/json, text/event-stream" };
-  if (sessao) h["mcp-session-id"] = sessao;
-  const r = await fetch("https://metrics.app.br/api/mcp", { method: "POST", headers: h, body: JSON.stringify(notif ? { jsonrpc: "2.0", method, params } : { jsonrpc: "2.0", id: rid++, method, params }) });
-  const sid = r.headers.get("mcp-session-id"); if (sid) sessao = sid;
+  const empresa = await config("metrics_company_id");
+  const r = await fetch(`https://metrics.app.br/api/v1/companies/${empresa}${path}`, {
+    ...init, headers: { authorization: `Bearer ${t}`, "content-type": "application/json", ...(init.headers ?? {}) },
+  });
   const txt = await r.text();
-  if (!r.ok) throw new Error(`Metrics ${r.status}: ${txt.slice(0, 200)}`);
-  if (notif || !txt) return null;
-  if ((r.headers.get("content-type") ?? "").includes("event-stream")) { const l = txt.split("\n").filter((x) => x.startsWith("data:")); return JSON.parse(l[l.length - 1].slice(5)); }
-  return JSON.parse(txt);
-}
-let iniciado = false;
-async function ferramenta(nome: string, args: Record<string, unknown>) {
-  if (!iniciado) {
-    const ini = await mcp("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "nf-entrega", version: "1" } });
-    if (!ini?.result) throw new Error(`Metrics não conectou: ${JSON.stringify(ini).slice(0, 200)}`);
-    await mcp("notifications/initialized", {}, true); iniciado = true;
-  }
-  const r = await mcp("tools/call", { name: nome, arguments: { company_id: await config("metrics_company_id"), ...args } });
-  const txt = r?.result?.content?.map((c: any) => c.text ?? "").join("") ?? "";
-  if (r?.error || r?.result?.isError) throw new Error(`${nome}: ${(r?.error?.message ?? txt).slice(0, 300)}`);
-  try { return JSON.parse(txt); } catch { return txt; }
+  let j: any = null; try { j = txt ? JSON.parse(txt) : null; } catch { j = txt; }
+  if (!r.ok) { const e = new Error(`Metrics ${r.status} ${path.split("?")[0]}: ${(typeof j === "string" ? j : JSON.stringify(j)).slice(0, 250)}`) as Error & { status?: number; codigo?: string }; e.status = r.status; e.codigo = j?.error?.code ?? j?.code ?? j?.erro; throw e; }
+  return j;
 }
 async function acharConversa(celular: string): Promise<string | null> {
   const canal = await config("metrics_canal_pacientes");
-  for (const busca of [celular, celular.replace(/^55/, "")]) {
-    const r = await ferramenta("list_chats", { search: busca, channel_id: canal, limit: 5 });
-    const lista = r?.chats ?? r?.conversas ?? r?.items ?? (Array.isArray(r) ? r : []);
-    const c = lista.find((x: any) => String(x.contact_phone ?? x.telefone ?? "").replace(/\D/g, "").endsWith(celular.slice(-8)));
-    if (c) return c.chat_id ?? c.id;
+  const fim = celular.replace(/\D/g, "").slice(-8);
+  for (const q of [`channel_id=${canal}&`, ""]) {
+    const r = await api(`/conversations?${q}phone=${encodeURIComponent(celular)}&limit=10`);
+    const lista: any[] = r?.conversas ?? [];
+    const c = lista.find((x) => String(x?.contato?.telefone ?? "").replace(/\D/g, "").endsWith(fim) && (!q || x?.canal?.id === canal)) ?? (q ? lista[0] : null);
+    if (c) return c.id;
   }
   return null;
 }
 async function enviar(chatId: string, texto: string, chave: string) {
-  const args = { chat_id: chatId, texto, pausar_ia: false, idempotency_key: chave };
-  let r = await ferramenta("send_chat_message", args);
-  const token = r?.confirmation_token ?? r?.previa?.confirmation_token;
-  if (token && !r?.enviado && r?.aprovacao !== "automatica") r = await ferramenta("send_chat_message", { ...args, confirmation_token: token });
+  const envia = () => api(`/conversations/${chatId}/messages`, { method: "POST", headers: { "Idempotency-Key": chave.slice(0, 100) }, body: JSON.stringify({ texto, take_control: true }) });
+  let r: any;
+  try { r = await envia(); }
+  catch (e) {
+    // A equipe respondeu depois que o token tinha assumido: assume de novo e tenta uma vez
+    if ((e as any).status === 409) { await api(`/conversations/${chatId}/control`, { method: "POST", body: JSON.stringify({ action: "take" }) }); r = await envia(); }
+    else throw e;
+  }
+  // Devolve a conversa para a equipe/IA logo depois do envio
+  try { await api(`/conversations/${chatId}/control`, { method: "POST", body: JSON.stringify({ action: "release" }) }); } catch { /* sem controle, nada a fazer */ }
   return r;
 }
 
@@ -203,7 +197,7 @@ async function atualizarPlanilha(notas: Nota[], enviado: boolean) {
       if (cObs >= 0) {
         const antes = String(row[cObs] ?? "").trim();
         if (!antes.includes(`NF ${n.numero} `) || enviado) {
-          const base = `${rotuloNF(n)} emitida em ${ddmm(em)} pela rotina automática${n.amigo_recibo_link ? ", com recibo no Amigo (Pix)" : ""}. NF${n.amigo_recibo_link ? " e recibo" : ""} anexados no prontuário.${enviado ? ` NF${n.amigo_recibo_link ? " e recibo" : ""} no WhatsApp em ${ddmm(hoje)}.` : ""}`;
+          const base = `${rotuloNF(n)} emitida em ${ddmm(em)} pela rotina automática${n.amigo_recibo_link ? ", com recibo no Amigo (Pix)" : ""}. ${n.amigo_recibo_link ? "NF e recibo anexados" : "NF anexada"} no prontuário.${enviado ? ` NF${n.amigo_recibo_link ? " e recibo" : ""} no WhatsApp em ${ddmm(hoje)}.` : ""}`;
           const resto = antes.replace(/^NF \d+ \([^)]*\) emitida em[^]*?(Antes: |$)/, "").trim();
           data.push({ range: `'${aba}'!${colLetra(cObs)}${L}`, values: [[resto ? `${base} Antes: ${resto}` : base]] });
         }
@@ -261,7 +255,7 @@ Deno.serve(async (req) => {
           if (cel.length < 10) throw new Error("paciente sem celular no cadastro");
           const chat = await acharConversa(cel);
           if (!chat) throw new Error(`conversa não achada no WhatsApp de Pacientes (${cel.slice(-4)})`);
-          await enviar(chat, mensagem(prontas), `nf-${prontas.map((n) => n.id).join("-")}`);
+          await enviar(chat, mensagem(prontas), `nf-entrega-${prontas.map((n) => n.id).join("-")}`);
           enviado = true;
         } catch (e) { erroW = (e as Error).message; problemas.push(`${nome}: WhatsApp não saiu: ${erroW}`); }
       }
