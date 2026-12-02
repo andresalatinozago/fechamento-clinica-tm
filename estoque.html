@@ -248,10 +248,10 @@
 const API = "https://iwhwuertqibtpocjhqnn.supabase.co/functions/v1/estoque";
 const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3aHd1ZXJ0cWlidHBvY2pocW5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMjExMDgsImV4cCI6MjExMDY5NzEwOH0.gIzhUbjyImYDCOJI7foNzywYj0ZYaRT6kOtsERtwFrY";
 
-const CATS = [["injetaveis","Injetável"],["descartaveis","Descartável"],["anestesicos","Anestésico"],["dermocosmeticos","Dermocosmético"],["insumos","Insumo da clínica"],["escritorio","Escritório"]];
+const CATS = [["injetaveis","Injetável"],["descartaveis","Descartável"],["anestesicos","Anestésico"],["medicamentos","Medicamento ou solução"],["dermocosmeticos","Dermocosmético"],["insumos","Insumo da clínica"],["escritorio","Escritório"]];
 const CAT_NOME = Object.fromEntries(CATS);
-const CAT_GRUPO = { injetaveis:"Injetáveis", descartaveis:"Descartáveis", anestesicos:"Anestésicos", dermocosmeticos:"Dermocosméticos", insumos:"Insumos da clínica", escritorio:"Escritório" };
-const UNIDADES = ["unidade","frasco","seringa","ampola","caixa","pacote"];
+const CAT_GRUPO = { injetaveis:"Injetáveis", descartaveis:"Descartáveis", anestesicos:"Anestésicos", medicamentos:"Medicamentos e soluções", dermocosmeticos:"Dermocosméticos", insumos:"Insumos da clínica", escritorio:"Escritório" };
+const UNIDADES = ["unidade","frasco","seringa","ampola","caixa","pacote","rolo"];
 const $ = (id) => document.getElementById(id);
 let DADOS = { produtos:[], fornecedores:[], entradas:[] };
 let ent, baixa, cont = { cat:"todos", v:{} }, buscaModo = "entrada", novoP = null, seq = 0;
@@ -408,7 +408,7 @@ function desenharBusca(){
   const lista=DADOS.produtos.filter(p=>!t || semAcento(p.nome).includes(t));
   const exato=DADOS.produtos.some(p=>semAcento(p.nome)===t);
   let html="";
-  const ordem=["injetaveis","anestesicos","descartaveis","dermocosmeticos","insumos","escritorio"];
+  const ordem=["injetaveis","anestesicos","medicamentos","descartaveis","dermocosmeticos","insumos","escritorio"];
   ordem.forEach(c=>{ const g=lista.filter(p=>p.categoria===c); if(!g.length) return;
     html+=`<div class="grp">${CAT_GRUPO[c]}</div>`+g.map(p=>`<button class="res" onclick="escolher(${p.produto_id})"><span>${esc(p.nome)}</span><span class="s">${p.tem_registro?`tem ${plural(p.saldo,p.unidade)}`:"não contado"}</span></button>`).join(""); });
   if(buscaModo==="entrada" && t.length>=2 && !exato){
