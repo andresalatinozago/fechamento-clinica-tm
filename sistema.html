@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D1C1A">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Sistema · Clínica TM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F4F1;--card:#fff;--ink:#1D1C1A;--muted:#5F5B54;--line:#E4E1DA;--line2:#F0EEE9;--acc:#2F5D50;--acc2:#1E4D3F;--accbg:#E3EFE9;--warn:#8A4F06;--warnbg:#FBF0E1;--err:#8C2F1F;--errbg:#F8E6E2;--info:#2B5A8A;--infobg:#E5EEF7;--gray:#F0EEE9}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Plus Jakarta Sans',system-ui,-apple-system,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--acc)}
+.app{display:flex;min-height:100vh}
+nav.menu{flex:0 0 232px;background:#1D1C1A;padding:26px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+.brand{padding:0 10px;display:flex;flex-direction:column;gap:2px}
+.brand b{color:#fff;font-size:18px}.brand span{color:#B9B4AA;font-size:12px}
+.links{display:flex;flex-direction:column;gap:2px}
+.links a{display:block;padding:11px 12px;border-radius:9px;color:#E4E0D8;text-decoration:none;font-size:14px}
+.links a.on{background:var(--acc);color:#fff;font-weight:600}
+.links a:focus-visible{outline:2px solid #9DBBB0}
+.menu .rodape{margin-top:auto;padding:0 10px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:#9C978D}
+.menu .rodape a{color:#CFCAC0}
+main{flex:1;min-width:0;padding:28px 36px 60px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}
+h2{margin:0;font-size:16px}
+.sub{color:var(--muted);font-size:13px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;flex-direction:column;gap:3px}
+.kpi span{font-size:12px;color:var(--muted)}.kpi b{font-size:22px;letter-spacing:-.02em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid #D5D1C8;background:#fff;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;min-height:42px;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.sm{padding:7px 10px;min-height:36px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ok{background:var(--accbg);border-color:#9DBBB0;color:var(--acc2)}
+.pill{border:1px solid #D5D1C8;background:#fff;border-radius:999px;padding:8px 13px;font-size:13px;cursor:pointer;min-height:40px;white-space:nowrap}
+.pill.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;padding:11px 14px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--acc)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+input[type=text],input[type=search],input[type=date],input[type=number],input[inputmode],select{border:1px solid #D5D1C8;border-radius:10px;padding:9px 11px;font-size:14px;background:#fff;min-height:42px;min-width:0}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.c-ok{color:var(--acc2);background:var(--accbg)}.c-warn{color:var(--warn);background:var(--warnbg)}.c-err{color:var(--err);background:var(--errbg)}.c-info{color:var(--info);background:var(--infobg)}.c-gray{color:var(--muted);background:var(--gray)}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:10px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.t tr.click{cursor:pointer}table.t tr.click:hover td{background:#FAF9F6}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+.empty{padding:22px 4px;color:var(--muted);font-size:14px}
+.err{color:var(--err);background:var(--errbg);padding:10px 12px;border-radius:10px;font-size:13px}
+.load{color:var(--muted);font-size:13px;padding:10px 0}
+/* agenda */
+.week{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:start}
+.day{background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.day.hoje{background:#E9F1ED;border-color:#9DBBB0}
+.day h3{margin:0 2px 4px;font-size:13.5px;display:flex;justify-content:space-between;gap:6px}
+.day h3 small{font-weight:500;color:var(--muted)}
+.ag{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12.5px}
+.ag .h{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.ag b{font-size:13px}
+.ag .nm{font-weight:600;line-height:1.3;word-break:break-word}
+.ag .ev{font-size:11px;color:var(--muted)}
+.ag.desm{background:var(--errbg);border-color:#D9877A}.ag.desm .nm{color:var(--err);text-decoration:line-through}
+.ag.ok{border-color:#9DBBB0}.ag.done{background:var(--gray);border-color:var(--gray)}
+.ag .ac{margin-top:3px;font-size:11px;font-weight:600;padding:3px 6px;border-radius:6px}
+.env{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.env .it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line2)}
+.env .it div{min-width:0}.env .it span{display:block;font-size:12px;color:var(--muted)}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(29,28,26,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal .box{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1D1C1A;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:90vw}
+/* pin */
+.pinbox{max-width:360px;margin:12vh auto;padding:0 16px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.pinbox input{text-align:center;font-size:22px;letter-spacing:.3em}
+.ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.nfline{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.seg{display:inline-flex;background:var(--gray);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700}
+.desc{font-size:12px;color:var(--muted);background:#F8F7F4;padding:8px 10px;border-radius:8px;white-space:pre-line}
+@media (max-width:860px){
+  .app{flex-direction:column}
+  nav.menu{position:static;height:auto;flex:none;flex-direction:row;align-items:center;padding:10px 10px;gap:10px;overflow-x:auto}
+  .brand{flex:none}.brand span{display:none}
+  .links{flex-direction:row;gap:6px}
+  .links a{white-space:nowrap;padding:9px 13px;border-radius:999px;background:#2A2926}
+  .menu .rodape{display:none}
+  main{padding:16px 12px 50px;gap:14px}
+  h1{font-size:23px}
+  .week{grid-template-columns:1fr}
+  .card{padding:14px}
+  table.t.cards thead{display:none}
+  table.t.cards,table.t.cards tbody,table.t.cards tr,table.t.cards td{display:block;width:100%}
+  table.t.cards tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px;background:#fff}
+  table.t.cards td{border:0;padding:4px 0;text-align:left}
+  table.t.cards td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+}
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+<script>
+"use strict";
+const API = "https://iwhwuertqibtpocjhqnn.supabase.co/functions/v1/sistema";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3aHd1ZXJ0cWlidHBvY2pocW5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMjExMDgsImV4cCI6MjExMDY5NzEwOH0.gIzhUbjyImYDCOJI7foNzywYj0ZYaRT6kOtsERtwFrY";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pin = () => { try { return localStorage.getItem("tm_pin") || ""; } catch { return ""; } };
+const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const somaDias = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dow = (s) => new Date(s + "T12:00:00Z").getUTCDay();
+const ddmm = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
+const ddmmaa = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : "";
+const SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const brl = (v, cent) => v == null || v === "" ? "" : "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: cent ? 2 : 0, maximumFractionDigits: 2 });
+const num = (v) => Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const cap = (s) => String(s || "").replace(/(^|,\s*)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\bC02\b/g, "CO2").replace(/\bNctf\b/g, "NCTF");
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+
+async function api(acao, params = {}, body) {
+  const q = new URLSearchParams({ acao, ...params });
+  const r = await fetch(`${API}?${q}`, {
+    method: body ? "POST" : "GET",
+    headers: { "x-app-pin": pin(), authorization: `Bearer ${ANON}`, apikey: ANON, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { telaPin("PIN inválido. Digite de novo."); throw new Error("PIN"); }
+  if (!r.ok || j.ok === false) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function confirmar(titulo, html, botao = "Confirmar") {
+  return new Promise((ok) => {
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>${esc(titulo)}</h2><div style="font-size:14px">${html}</div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-n>Cancelar</button><button class="btn pri" data-s>${esc(botao)}</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector("[data-n]").onclick = () => { m.remove(); ok(false); };
+    m.querySelector("[data-s]").onclick = () => { m.remove(); ok(true); };
+    m.querySelector("[data-s]").focus();
+  });
+}
+
+// ---------- casca ----------
+const TELAS = [["agenda", "Agenda"], ["atendimentos", "Atendimentos"], ["pacientes", "Pacientes"], ["notas", "Notas fiscais"], ["estoque", "Estoque"]];
+function telaPin(msg = "") {
+  $("#raiz").innerHTML = `<div class="pinbox"><h1>Clínica TM</h1><p class="sub">Digite o código da clínica (o mesmo do app de fechamento).</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Código da clínica">
+    <button class="btn pri" id="entrar">Entrar</button><p class="err" style="display:${msg ? "block" : "none"}">${esc(msg)}</p></div>`;
+  const go = async () => {
+    const v = $("#pin").value.trim(); if (!v) return;
+    try { localStorage.setItem("tm_pin", v); } catch {}
+    try { await api("ping"); iniciar(); } catch (e) { if (e.message !== "PIN") telaPin(e.message); }
+  };
+  $("#entrar").onclick = go; $("#pin").onkeydown = (e) => { if (e.key === "Enter") go(); }; $("#pin").focus();
+}
+function casca(atual) {
+  $("#raiz").innerHTML = `<div class="app"><nav class="menu" aria-label="Menu"><div class="brand"><b>Clínica TM</b><span>Sistema da clínica</span></div>
+    <div class="links">${TELAS.map(([k, l]) => `<a href="#${k}" class="${k === atual ? "on" : ""}">${l}</a>`).join("")}</div>
+    <div class="rodape"><a href="./">App de fechamento</a><a href="estoque.html">App de estoque</a><a href="#" id="sair">Sair</a></div></nav><main id="tela"></main></div>`;
+  $("#sair").onclick = (e) => { e.preventDefault(); try { localStorage.removeItem("tm_pin"); } catch {} telaPin(); };
+}
+function rota() {
+  const k = (location.hash.slice(1).split("/")[0]) || "agenda";
+  const t = TELAS.find((x) => x[0] === k) ? k : "agenda";
+  casca(t);
+  ({ agenda: telaAgenda, atendimentos: telaAtendimentos, pacientes: telaPacientes, notas: telaNotas, estoque: telaEstoque })[t]();
+}
+function iniciar() { window.onhashchange = rota; rota(); }
+
+// ---------- AGENDA ----------
+const AG = { inicio: null, f: "todos" };
+function segundaDe(s) { const d = dow(s); return somaDias(s, d === 0 ? 1 : 1 - d); }
+// Régua: dia da semana -> {lembrete: dias à frente, confirmar: [dias à frente]}
+const REGUA = { 1: { lembrete: 1, confirmar: [0, 2] }, 2: { lembrete: 1, confirmar: [2] }, 3: { lembrete: 1, confirmar: [2] }, 4: { lembrete: 1, confirmar: [4] }, 5: { lembrete: null, confirmar: [4] } };
+function acaoDoDia(a, h) {
+  // o que fazer hoje (h) com o agendamento a
+  if (a.status === "desmarcou" || a.status === "atendido") return null;
+  if (a.agendado_em && a.agendado_em.slice(0, 10) === a.dia && a.dia === h) return null; // agendou no próprio dia
+  const r = REGUA[dow(h)]; if (!r) return null;
+  const confirmou = a.status === "confirmado" || !!a.confirmado_em;
+  const env = a.envios || {};
+  if (r.lembrete != null && a.dia === somaDias(h, r.lembrete)) {
+    if (confirmou) return env.lembrete ? { tipo: "lembrete", txt: "Lembrete enviado", feito: true } : { tipo: "lembrete", txt: "Enviar lembrete" };
+    if (env.confirmacao) return env.podemos ? { tipo: "podemos", txt: "\"Podemos confirmar?\" enviado", feito: true } : { tipo: "podemos", txt: "Enviar \"podemos confirmar?\"" };
+    return env.confirmacao ? null : { tipo: "confirmacao", txt: "Enviar confirmação" };
+  }
+  if (r.confirmar.some((n) => a.dia === somaDias(h, n))) {
+    if (confirmou) return null;
+    return env.confirmacao ? { tipo: "confirmacao", txt: "Confirmação enviada", feito: true } : { tipo: "confirmacao", txt: "Enviar confirmação" };
+  }
+  return null;
+}
+async function telaAgenda() {
+  const h = hoje(); if (!AG.inicio) AG.inicio = segundaDe(h);
+  const fim = somaDias(AG.inicio, 5);
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Agenda do Amigo · desmarcados ficam em vermelho</span><h1>Agenda</h1></div>
+    <div class="row"><button class="btn" id="ant" aria-label="Semana anterior">‹</button><b>${ddmm(AG.inicio)} a ${ddmm(fim)}</b>
+    <button class="btn" id="prox" aria-label="Próxima semana">›</button><button class="btn" id="hojeb">Esta semana</button>
+    <button class="btn" id="atual">Atualizar do Amigo</button></div></div><div id="ag" class="load">Carregando…</div>`;
+  $("#ant").onclick = () => { AG.inicio = somaDias(AG.inicio, -7); telaAgenda(); };
+  $("#prox").onclick = () => { AG.inicio = somaDias(AG.inicio, 7); telaAgenda(); };
+  $("#hojeb").onclick = () => { AG.inicio = segundaDe(h); telaAgenda(); };
+  $("#atual").onclick = async () => { $("#atual").disabled = true; try { await api("atualizar_agenda", {}, {}); toast("Lendo o Amigo… atualiza em alguns segundos"); setTimeout(telaAgenda, 9000); } catch (e) { toast(e.message); } };
+  let d;
+  try { d = await api("agenda", { inicio: AG.inicio, fim }); } catch (e) { $("#ag").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const itens = d.itens || [];
+  // envios de hoje olham também a semana seguinte (quinta confirma segunda)
+  let alvo = itens;
+  if (AG.inicio === segundaDe(h) && dow(h) >= 4) { try { alvo = itens.concat((await api("agenda", { inicio: somaDias(AG.inicio, 7), fim: somaDias(AG.inicio, 9) })).itens || []); } catch {} }
+  const pend = alvo.map((a) => ({ a, x: acaoDoDia(a, h) })).filter((o) => o.x);
+  const grupos = [["lembrete", "Lembretes"], ["podemos", "Sem resposta (\"podemos confirmar?\")"], ["confirmacao", "Confirmações"]].map(([k, l]) => ({ k, l, it: pend.filter((o) => o.x.tipo === k) })).filter((g) => g.it.length);
+  const ativos = itens.filter((a) => a.status !== "desmarcou");
+  const nPend = pend.filter((o) => !o.x.feito).length;
+  const cls = (a) => a.status === "desmarcou" ? "desm" : a.status === "atendido" ? "done" : a.status === "confirmado" ? "ok" : "";
+  const chipSt = { desmarcou: ["Desmarcou", "c-err"], atendido: ["Atendido", "c-gray"], confirmado: ["Confirmado", "c-ok"], agendado: ["Agendado", "c-gray"], chegou: ["Chegou", "c-info"], em_atendimento: ["Em atendimento", "c-info"], faltou: ["Faltou", "c-err"] };
+  const filtro = (a) => AG.f === "todos" || (AG.f === "desm" ? a.status === "desmarcou" : !!(acaoDoDia(a, h) && !acaoDoDia(a, h).feito));
+  const dias = [0, 1, 2, 3, 4, 5].map((n) => somaDias(AG.inicio, n));
+  $("#ag").outerHTML = `
+  <div class="kpis">
+    <div class="kpi"><span>Pacientes na semana</span><b>${ativos.length}</b></div>
+    <div class="kpi"><span>Confirmados</span><b style="color:var(--acc2)">${itens.filter((a) => a.status === "confirmado").length}</b></div>
+    <div class="kpi"><span>Atendidos</span><b>${itens.filter((a) => a.status === "atendido").length}</b></div>
+    <div class="kpi"><span>Desmarcaram</span><b style="color:var(--err)">${itens.length - ativos.length}</b></div>
+    <div class="kpi"><span>Envios pendentes hoje</span><b style="color:var(--warn)">${nPend}</b></div>
+  </div>
+  ${AG.inicio === segundaDe(h) && grupos.length ? `<section class="card"><div class="top" style="margin-bottom:10px"><h2>Envios de hoje (${SEM[dow(h)]})</h2><span class="sub">Quem já veio: WhatsApp de Pacientes · quem é novo: número de agendamento. Marque quando enviar.</span></div>
+    <div class="env">${grupos.map((g) => `<div><b style="font-size:14px">${g.l}</b>${g.it.map(({ a, x }) => `<div class="it"><div><b style="font-size:13px">${esc(a.nome)}</b><span>${SEM[dow(a.dia)]} ${ddmm(a.dia)} às ${a.hora} · ${esc(a.evento || "")} · ${a.ja_veio ? "Pacientes" : "Agendamento"}</span></div>
+      <button class="btn sm ${x.feito ? "ok" : "pri"}" data-env="${a.id}" data-tipo="${x.tipo}" data-m="${x.feito ? 0 : 1}">${x.feito ? "Enviado ✓" : "Marcar enviado"}</button></div>`).join("")}</div>`).join("")}</div></section>` : ""}
+  <div class="row" style="justify-content:space-between"><h2>Semana</h2><div class="row">${[["todos", "Todos"], ["pend", "Falta enviar"], ["desm", "Desmarcados"]].map(([k, l]) => `<button class="pill ${AG.f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div></div>
+  <div class="week">${dias.map((dia) => {
+    const doDia = itens.filter((a) => a.dia === dia); const v = doDia.filter(filtro);
+    return `<div class="day ${dia === h ? "hoje" : ""}"><h3>${SEM[dow(dia)]} ${ddmm(dia)}${dia === h ? " · hoje" : ""}<small>${doDia.filter((a) => a.status !== "desmarcou").length}</small></h3>
+      ${v.map((a) => { const st = chipSt[a.status] || [a.status, "c-gray"]; const x = acaoDoDia(a, h);
+        return `<div class="ag ${cls(a)}"><div class="h"><b>${a.hora}</b><span class="chip ${st[1]}">${st[0]}</span></div><span class="nm">${esc(a.nome)}</span><span class="ev">${esc(a.evento || "")}</span>
+        ${x ? `<span class="ac ${x.feito ? "c-ok" : "c-warn"}">${esc(x.txt)}</span>` : ""}</div>`; }).join("") || `<span class="sub" style="padding:6px 2px">Nada</span>`}</div>`;
+  }).join("")}</div>
+  <p class="sub">Leitura do Amigo: ${d.atualizado_em ? new Date(d.atualizado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "?"} · atualiza sozinho a cada 15 min.</p>`;
+  document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { AG.f = b.dataset.f; telaAgenda(); });
+  document.querySelectorAll("[data-env]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api("envio", {}, { id: Number(b.dataset.env), tipo: b.dataset.tipo, marcar: b.dataset.m === "1" }); telaAgenda(); } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+
+// ---------- ATENDIMENTOS ----------
+const AT = { de: null, ate: null, p: "7d", f: "todos", q: "" };
+const PAG = { credito_vista: "Crédito à vista", credito_parcelado: "Crédito parcelado", debito: "Débito", pix: "Pix", ja_pago: "Já pago", misto: "Misto", dois_cartoes: "2 cartões", cartao_pix: "Cartão + Pix", dinheiro: "Dinheiro" };
+function nfResumo(nf, valor) {
+  const n = (nf || []).filter((x) => x.status !== "conciliada_prefeitura" && x.status !== "nao_encontrada" && x.status !== "sem_confirmacao");
+  const em = n.filter((x) => x.status === "emitida"), pe = n.filter((x) => x.status === "pendente"), pr = n.filter((x) => x.status === "programada");
+  if (pe.length) return [`A emitir (${pe.length})`, "c-warn"];
+  if (em.length) return [em.map((x) => x.numero).filter(Boolean).join(", ") ? `Nota ${em.map((x) => x.numero).filter(Boolean).join(", ")}${pr.length ? ` + ${pr.length} parcelas` : ""}` : "Emitida", "c-ok"];
+  if (pr.length) return [`${pr.length} parcelas programadas`, "c-info"];
+  if ((nf || []).length) return ["Ver notas", "c-gray"];
+  return Number(valor) > 0 ? ["Sem nota", "c-err"] : ["Não se aplica", "c-gray"];
+}
+async function telaAtendimentos() {
+  const h = hoje();
+  const P = { hoje: ["Hoje", h, h], ontem: ["Ontem", somaDias(h, -1), somaDias(h, -1)], sem: ["Esta semana", segundaDe(h), h], "7d": ["Últimos 7 dias", somaDias(h, -6), h],
+    mes: ["Este mês", h.slice(0, 8) + "01", h], mesp: ["Mês passado", somaDias(h.slice(0, 8) + "01", -1).slice(0, 8) + "01", somaDias(h.slice(0, 8) + "01", -1)] };
+  if (!AT.de) { AT.de = P["7d"][1]; AT.ate = P["7d"][2]; }
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Tudo que entrou pelo app de fechamento e pela planilha</span><h1>Atendimentos</h1></div></div>
+  <section class="card row" style="gap:12px;align-items:flex-end">
+    <div style="display:flex;flex-direction:column;gap:6px"><span class="sub" style="font-weight:600">Período</span><div class="row">${Object.entries(P).map(([k, v]) => `<button class="pill ${AT.p === k ? "on" : ""}" data-p="${k}">${v[0]}</button>`).join("")}</div></div>
+    <label class="f">De<input type="date" id="de" value="${AT.de}"></label><label class="f">Até<input type="date" id="ate" value="${AT.ate}"></label>
+    <label class="f" style="flex:1 1 200px">Buscar<input type="search" id="q" placeholder="Nome da paciente" value="${esc(AT.q)}"></label>
+  </section><div id="at" class="load">Carregando…</div>`;
+  document.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { const v = P[b.dataset.p]; AT.p = b.dataset.p; AT.de = v[1]; AT.ate = v[2]; telaAtendimentos(); });
+  $("#de").onchange = (e) => { AT.de = e.target.value; AT.p = ""; telaAtendimentos(); };
+  $("#ate").onchange = (e) => { AT.ate = e.target.value; AT.p = ""; telaAtendimentos(); };
+  let dados;
+  try { dados = (await api("atendimentos", { de: AT.de, ate: AT.ate })).itens || []; } catch (e) { $("#at").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const desenhar = () => {
+    const b = AT.q.trim().toLowerCase();
+    const per = dados.filter((r) => !b || String(r.nome || "").toLowerCase().includes(b));
+    const okF = { todos: () => true, valor: (r) => r.valor > 0, semnf: (r) => r.valor > 0 && ["c-err", "c-warn"].includes(nfResumo(r.nf, r.valor)[1]), japago: (r) => !(r.valor > 0) };
+    const v = per.filter(okF[AT.f]);
+    const fat = per.reduce((t, r) => t + Number(r.valor || 0), 0), pag = per.filter((r) => r.valor > 0).length;
+    const procs = per.reduce((t, r) => t + (r.procedimentos || []).length, 0);
+    $("#at").innerHTML = `<div class="kpis"><div class="kpi"><span>Atendimentos</span><b>${per.length}</b></div><div class="kpi"><span>Faturado</span><b>${brl(fat)}</b></div>
+      <div class="kpi"><span>Ticket médio</span><b>${pag ? brl(fat / pag) : "R$ 0"}</b></div><div class="kpi"><span>Procedimentos feitos</span><b>${procs}</b></div></div>
+      <section class="card" style="margin-top:14px"><div class="row" style="margin-bottom:10px">${[["todos", "Todos"], ["valor", "Com pagamento"], ["semnf", "Pagou e falta nota"], ["japago", "Já pago / retorno"]].map(([k, l]) => `<button class="pill ${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
+      ${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Paciente</th><th class="num">Valor</th><th>Pagamento</th><th>Procedimentos</th><th>Como conheceu</th><th>Nota fiscal</th></tr></thead><tbody>
+      ${v.map((r) => { const nf = nfResumo(r.nf, r.valor); return `<tr class="click" data-pac="${r.paciente_id || ""}"><td data-l="Data">${ddmm(r.data)}</td><td data-l="Paciente"><b>${esc(r.nome)}</b>${r.obs ? `<div class="sub">${esc(r.obs)}</div>` : ""}</td>
+        <td class="num" data-l="Valor"><b>${brl(r.valor)}</b></td><td data-l="Pagamento">${esc(PAG[r.pagamento] || r.pagamento || "")}</td><td data-l="Procedimentos">${esc(cap((r.procedimentos || []).join(", ")))}</td>
+        <td data-l="Como conheceu">${esc(cap(r.origem || ""))}</td><td data-l="Nota fiscal"><span class="chip ${nf[1]}">${esc(nf[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhum atendimento nesse período.</p>`}</section>`;
+    document.querySelectorAll("[data-ff]").forEach((x) => x.onclick = () => { AT.f = x.dataset.ff; desenhar(); });
+    document.querySelectorAll("tr[data-pac]").forEach((x) => x.onclick = () => { if (x.dataset.pac) location.hash = "#pacientes/" + x.dataset.pac; });
+  };
+  $("#q").oninput = (e) => { AT.q = e.target.value; desenhar(); };
+  desenhar();
+}
+
+// ---------- PACIENTES ----------
+const PC = { q: "" };
+async function telaPacientes() {
+  const id = Number(location.hash.split("/")[1] || 0);
+  if (id) return fichaPaciente(id);
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Cadastro do Amigo + atendimentos + notas</span><h1>Pacientes</h1></div></div>
+    <section class="card"><label class="f">Buscar por nome ou celular<input type="search" id="q" value="${esc(PC.q)}" placeholder="Ex.: Leila ou 11 9..."></label></section><div id="lista" class="load">Carregando…</div>`;
+  let t;
+  const buscar = async () => {
+    try {
+      const it = (await api("pacientes", { q: PC.q })).itens || [];
+      $("#lista").outerHTML = `<section class="card" id="lista">${PC.q ? "" : `<p class="sub" style="margin:0 0 8px">Atendidas mais recentemente</p>`}${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Celular</th><th class="num">Atendimentos</th><th class="num">Total pago</th><th>Última visita</th><th>Como conheceu</th></tr></thead><tbody>
+      ${it.map((p) => `<tr class="click" data-id="${p.id}"><td data-l="Paciente"><b>${esc(p.nome)}</b></td><td data-l="Celular">${esc(p.celular || "")}</td><td class="num" data-l="Atendimentos">${p.atendimentos || 0}</td>
+        <td class="num" data-l="Total pago">${brl(p.total_pago || 0)}</td><td data-l="Última visita">${ddmmaa(p.ultima_visita)}</td><td data-l="Como conheceu">${esc(cap(p.primeira_origem || ""))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Ninguém encontrado.</p>`}</section>`;
+      document.querySelectorAll("tr[data-id]").forEach((x) => x.onclick = () => location.hash = "#pacientes/" + x.dataset.id);
+    } catch (e) { const l = $("#lista"); if (l) l.outerHTML = `<p class="err" id="lista">${esc(e.message)}</p>`; }
+  };
+  $("#q").oninput = (e) => { PC.q = e.target.value; clearTimeout(t); t = setTimeout(buscar, 300); };
+  buscar();
+}
+async function fichaPaciente(id) {
+  const T = $("#tela");
+  T.innerHTML = `<a href="#pacientes">‹ Pacientes</a><div id="fx" class="load">Carregando…</div>`;
+  let d; try { d = await api("paciente", { id }); } catch (e) { $("#fx").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const p = d.dados || {};
+  const futuros = (d.agenda || []).filter((a) => a.dia >= hoje() && a.status !== "desmarcou");
+  $("#fx").outerHTML = `<div class="top"><div><h1>${esc(p.nome || "")}</h1><span class="sub">${esc(p.celular || "sem celular")} · ${p.cpf ? "CPF no cadastro" : "sem CPF"} · ${esc(cap(p.primeira_origem || ""))}</span></div>
+    <button class="btn pri" id="emitir">Emitir nota</button></div>
+  <div class="kpis"><div class="kpi"><span>Total pago</span><b>${brl(p.total_pago || 0)}</b></div><div class="kpi"><span>Atendimentos</span><b>${p.atendimentos || 0}</b></div>
+    <div class="kpi"><span>Primeira visita</span><b>${ddmmaa(p.primeira_visita) || "-"}</b></div><div class="kpi"><span>Última visita</span><b>${ddmmaa(p.ultima_visita) || "-"}</b></div>
+    <div class="kpi"><span>Próximo horário</span><b>${futuros.length ? ddmm(futuros[futuros.length - 1].dia) + " " + futuros[futuros.length - 1].hora : "Não marcado"}</b></div></div>
+  <div class="ficha">
+    <section class="card"><h2 style="margin-bottom:8px">Atendimentos</h2>${(d.atendimentos || []).length ? `<table class="t"><tbody>${d.atendimentos.map((a) => `<tr><td>${ddmmaa(a.data)}</td><td>${esc(cap((a.procedimentos || []).join(", ")))}${a.obs ? `<div class="sub">${esc(a.obs)}</div>` : ""}</td><td class="num"><b>${brl(a.valor || 0)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nenhum.</p>`}</section>
+    <section class="card"><h2 style="margin-bottom:8px">Notas fiscais</h2>${(d.notas || []).length ? `<table class="t"><tbody>${d.notas.map((n) => `<tr><td>${n.numero ? (n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.numero)}</a>` : esc(n.numero)) : ""}</td><td>${esc(cap(n.tipo || ""))}${n.parcela ? ` ${esc(n.parcela)}` : ""}</td><td>${ddmmaa(n.emitida_em || n.prevista_para)}</td><td class="num">${brl(n.valor)}</td><td><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(n.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nenhuma.</p>`}</section>
+    <section class="card"><h2 style="margin-bottom:8px">Agenda (120 dias)</h2>${(d.agenda || []).length ? `<table class="t"><tbody>${d.agenda.map((a) => `<tr><td>${ddmmaa(a.dia)} ${a.hora}</td><td>${esc(a.evento || "")}</td><td><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(a.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nada.</p>`}</section>
+  </div>`;
+  $("#emitir").onclick = () => { NF.tab = "nova"; NF.pac = { id, nome: p.nome }; location.hash = "#notas"; };
+}
+
+// ---------- NOTAS ----------
+const NF = { tab: "pend", mes: null, de: null, ate: null, q: "", pac: null, linhas: null, at: null };
+const D_CONS = (d) => `Serviço médico prestado no dia ${d}\nConsulta médico dermatológica\nCID 10. L989 CRM: 24.48.67\nDra. Thaíssa Scharth Montenegro`;
+const D_IMP = "Serviço médico prestado\nCRM: 24.48.67\nDra. Thaíssa Scharth Montenegro";
+async function telaNotas() {
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Emissão pela Prefeitura · recibo, prontuário e WhatsApp saem sozinhos depois</span><h1>Notas fiscais</h1></div>
+    <button class="btn pri" id="nova">+ Emitir nota</button></div>
+    <div class="tabs" role="tablist">${[["pend", "Pendentes de emissão"], ["pac", "Pacotes fracionados"], ["emit", "Emitidas"], ["nova", "Emitir nota"]].map(([k, l]) => `<button role="tab" aria-selected="${NF.tab === k}" class="${NF.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div><div id="nf" class="load">Carregando…</div>`;
+  document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { NF.tab = b.dataset.t; telaNotas(); });
+  $("#nova").onclick = () => { NF.tab = "nova"; telaNotas(); };
+  try { await ({ pend: nfPendentes, pac: nfPacotes, emit: nfEmitidas, nova: nfNova })[NF.tab](); } catch (e) { const x = $("#nf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+async function nfPendentes() {
+  const h = hoje();
+  const d = await api("notas", { ate: somaDias(h, 0) });
+  const it = d.pendentes || [];
+  $("#nf").outerHTML = `<section class="card" id="nf">${it.length ? `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sub">${it.length} notas pendentes · confira o valor e aprove. A emissão é na Prefeitura, de verdade.</span>
+    <button class="btn pri" id="aprovar" disabled>Aprovar e emitir selecionadas</button></div>
+    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Tipo</th><th>Prevista</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
+    ${it.map((n) => { const atras = n.prevista_para && n.prevista_para < h; const st = n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Erro: " + (n.erro || ""), "c-err"] : atras ? ["Atrasada", "c-err"] : ["Pendente", "c-warn"];
+      return `<tr><td><input type="checkbox" data-sel="${n.id}" aria-label="Selecionar" ${n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? "disabled" : ""}></td>
+      <td data-l="Paciente"><b>${esc(n.nome)}</b><div class="sub">${n.fonte === "planilha_nf" ? "Pacote da planilha" : "Fechamento"}${n.atendimento_data ? " de " + ddmm(n.atendimento_data) : ""}${n.parcela ? " · parcela " + esc(n.parcela) : ""}${n.total ? " · total " + brl(n.total) : ""}${n.pago != null && n.fonte === "app" ? " · pagou " + brl(n.pago) : ""}</div></td>
+      <td data-l="Tipo">${esc(cap(n.tipo || "consulta"))}</td><td data-l="Prevista">${ddmm(n.prevista_para) || "sem data"}</td>
+      <td class="num" data-l="Valor da nota"><input type="text" inputmode="decimal" data-v="${n.id}" value="${n.valor != null ? String(n.valor).replace(".", ",") : ""}" placeholder="definir" style="width:110px;text-align:right"></td>
+      <td data-l="Situação"><span class="chip ${st[1]}">${esc(st[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota pendente.</p>`}</section>`;
+  const bt = $("#aprovar"); if (!bt) return;
+  const sel = () => [...document.querySelectorAll("[data-sel]:checked")].map((c) => Number(c.dataset.sel));
+  document.querySelectorAll("[data-sel]").forEach((c) => c.onchange = () => { bt.disabled = !sel().length; bt.textContent = sel().length ? `Aprovar e emitir ${sel().length}` : "Aprovar e emitir selecionadas"; });
+  bt.onclick = async () => {
+    const ids = sel(); const val = (id) => { const s = $(`[data-v="${id}"]`).value.trim().replace(/\./g, "").replace(",", "."); return s === "" ? null : Number(s); };
+    const itens = ids.map((id) => ({ id, valor: val(id) }));
+    if (itens.some((x) => !(x.valor > 0))) { toast("Tem nota selecionada sem valor"); return; }
+    const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${esc(cap(n.tipo || "consulta"))} ${brl(x.valor, true)}</li>`; }).join("");
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">Sai com a data de hoje. Recibo, prontuário e WhatsApp vêm depois, sozinhos.</p>`, "Emitir"))) return;
+    bt.disabled = true;
+    try { const r = await api("nf_aprovar", {}, { itens }); toast(`${r.aprovadas} nota(s) enviadas para emissão`); setTimeout(telaNotas, 1500); } catch (e) { toast(e.message); bt.disabled = false; }
+  };
+}
+async function nfPacotes() {
+  const h = hoje(); const ate = somaDias(h, 120);
+  const d = await api("notas", { ate });
+  const it = d.programadas || [];
+  const meses = [...new Set(it.map((n) => n.prevista_para.slice(0, 7)))];
+  if (!NF.mes || !meses.includes(NF.mes)) NF.mes = meses[0];
+  const NOME = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const v = it.filter((n) => n.prevista_para.startsWith(NF.mes || ""));
+  $("#nf").outerHTML = `<div id="nf" style="display:flex;flex-direction:column;gap:12px"><div class="row">${meses.map((m) => `<button class="pill ${m === NF.mes ? "on" : ""}" data-m="${m}">${NOME[Number(m.slice(5))]} ${m.slice(2, 4)} (${it.filter((n) => n.prevista_para.startsWith(m)).length})</button>`).join("")}
+    <span class="sub">Mesmas colunas da aba "Notas fiscais". No dia, a parcela vira pendente sozinha.</span></div>
+    <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nome</th><th>Emitir NFS em</th><th class="num">Valor total</th><th>Parcela</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
+    ${v.map((n) => { const dias = Math.round((Date.parse(n.prevista_para) - Date.parse(h)) / 864e5); return `<tr${dias <= 7 ? ` style="background:#FFFBF4"` : ""}><td data-l="Nome"><b>${esc(n.nome)}</b>${n.obs ? `<div class="sub">${esc(n.obs)}</div>` : ""}</td><td data-l="Emitir NFS em">${ddmm(n.prevista_para)}</td><td class="num" data-l="Valor total">${brl(n.total)}</td>
+      <td data-l="Parcela">${esc(n.parcela || "")}</td><td class="num" data-l="Valor da nota"><b>${brl(n.valor)}</b></td><td data-l="Situação"><span class="chip ${dias <= 7 ? "c-warn" : "c-info"}">${dias <= 7 ? (dias <= 0 ? "Hoje" : `Em ${dias} dia${dias > 1 ? "s" : ""}`) : "Programada"}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada programado.</p>`}</section></div>`;
+  document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { NF.mes = b.dataset.m; telaNotas(); });
+}
+async function nfEmitidas() {
+  const h = hoje(); if (!NF.de) { NF.de = somaDias(h, -14); NF.ate = h; }
+  $("#nf").outerHTML = `<div id="nf" style="display:flex;flex-direction:column;gap:12px"><section class="card row" style="align-items:flex-end">
+    <label class="f" style="flex:1 1 220px">Buscar<input type="search" id="nq" value="${esc(NF.q)}" placeholder="Nome, CPF ou número"></label>
+    <label class="f">De<input type="date" id="nde" value="${NF.de}"></label><label class="f">Até<input type="date" id="nate" value="${NF.ate}"></label><button class="btn" id="nbus">Buscar</button></section><div id="nfl" class="load">Carregando…</div></div>`;
+  $("#nbus").onclick = () => { NF.q = $("#nq").value; NF.de = $("#nde").value; NF.ate = $("#nate").value; nfEmitidasLista(); };
+  $("#nq").onkeydown = (e) => { if (e.key === "Enter") $("#nbus").click(); };
+  nfEmitidasLista();
+}
+async function nfEmitidasLista() {
+  const box = $("#nfl"); box.className = "load"; box.textContent = "Carregando…";
+  try {
+    const it = (await api("emitidas", { de: NF.de, ate: NF.ate, q: NF.q })).itens || [];
+    const tot = it.filter((n) => n.status === "emitida").reduce((t, n) => t + Number(n.valor || 0), 0);
+    const ck = (b, aplica = true) => !aplica ? `<span class="chip c-gray">Não leva</span>` : b ? `<span class="chip c-ok">Feito</span>` : `<span class="chip c-warn">Na fila</span>`;
+    box.className = ""; box.innerHTML = `<section class="card"><p class="sub" style="margin:0 0 8px">${it.length} notas · ${brl(tot, true)} emitidos</p>${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nº</th><th>Data</th><th>Tomador</th><th>Tipo</th><th class="num">Valor</th><th>Recibo</th><th>Prontuário</th><th>WhatsApp</th></tr></thead><tbody>
+    ${it.map((n) => `<tr><td data-l="Nº">${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.numero)}</a>` : esc(n.numero)}</td><td data-l="Data">${ddmm(n.emitida_em)}</td><td data-l="Tomador"><b>${esc(n.tomador || "")}</b>${n.status === "cancelada" ? ` <span class="chip c-err">Cancelada</span>` : ""}</td>
+      <td data-l="Tipo">${esc(cap(n.tipo || ""))}</td><td class="num" data-l="Valor"><b>${brl(n.valor, true)}</b></td><td data-l="Recibo">${ck(n.recibo, n.com_recibo)}</td><td data-l="Prontuário">${ck(n.prontuario)}</td><td data-l="WhatsApp">${ck(n.whatsapp)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota nesse período.</p>`}</section>`;
+  } catch (e) { box.className = "err"; box.textContent = e.message; }
+}
+async function nfNova() {
+  const box = $("#nf"); box.className = ""; box.id = "nf";
+  box.innerHTML = `<section class="card" style="max-width:860px;display:flex;flex-direction:column;gap:14px">
+    <div><h2>Emitir nota agora</h2><p class="sub" style="margin:4px 0 0">Igual ao app de fechamento. Escolha a paciente e o atendimento; nome e CPF vêm do cadastro e podem ser trocados (nota no nome de outra pessoa).</p></div>
+    <label class="f">Paciente<input type="search" id="bp" placeholder="Digite o nome" value="${esc(NF.pac?.nome || "")}" autocomplete="off"></label><div id="sug"></div><div id="form"></div></section>`;
+  let t;
+  $("#bp").oninput = (e) => { clearTimeout(t); t = setTimeout(async () => {
+    const q = e.target.value.trim(); if (q.length < 2) { $("#sug").innerHTML = ""; return; }
+    const it = (await api("pacientes", { q })).itens || [];
+    $("#sug").innerHTML = it.slice(0, 8).map((p) => `<button class="btn sm" style="margin:0 6px 6px 0" data-pp="${p.id}">${esc(p.nome)}</button>`).join("") || `<span class="sub">Ninguém encontrado</span>`;
+    document.querySelectorAll("[data-pp]").forEach((b) => b.onclick = () => { NF.pac = { id: Number(b.dataset.pp), nome: b.textContent }; NF.linhas = null; NF.at = null; $("#bp").value = b.textContent; $("#sug").innerHTML = ""; nfForm(); });
+  }, 300); };
+  if (NF.pac) nfForm();
+}
+async function nfForm() {
+  const f = $("#form"); f.innerHTML = `<p class="load">Carregando atendimentos…</p>`;
+  const d = await api("nf_atendimentos", { paciente_id: NF.pac.id });
+  const p = d.paciente || {}; const ats = d.atendimentos || [];
+  if (!ats.length) { f.innerHTML = `<p class="empty">Essa paciente não tem atendimento lançado. A nota precisa estar ligada a um atendimento.</p>`; return; }
+  if (!NF.at || !ats.find((a) => a.id === NF.at)) NF.at = ats[0].id;
+  const at = ats.find((a) => a.id === NF.at);
+  if (!NF.linhas) { const resto = Math.max(0, Number(at.valor || 0) - Number(at.em_nota || 0)); NF.linhas = [{ tipo: resto > 700 ? "imposto" : "consulta", recibo: resto <= 700, valor: resto || 700, nome: p.nome || "", cpf: p.cpf || "" }]; }
+  const soma = NF.linhas.reduce((t, l) => t + (Number(l.valor) || 0), 0);
+  const falta = Math.max(0, Number(at.valor || 0) - Number(at.em_nota || 0));
+  const fmtCpf = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  f.innerHTML = `<label class="f">Atendimento<select id="sat">${ats.map((a) => `<option value="${a.id}" ${a.id === NF.at ? "selected" : ""}>${ddmmaa(a.data)} · ${esc(cap((a.procedimentos || []).join(", ")) || "sem procedimento")} · pago ${brl(a.valor || 0)}${Number(a.em_nota) ? ` · já em nota ${brl(a.em_nota)}` : ""}</option>`).join("")}</select></label>
+    ${NF.linhas.map((l, i) => `<div class="nfline"><div class="row" style="justify-content:space-between"><b>Nota ${i + 1}</b><div class="row">
+      <div class="seg" role="group" aria-label="Tipo"><button data-tp="${i}:consulta" class="${l.tipo === "consulta" ? "on" : ""}">Consulta</button><button data-tp="${i}:imposto" class="${l.tipo === "imposto" ? "on" : ""}">Imposto</button></div>
+      <button class="btn sm ${l.recibo ? "ok" : ""}" data-rc="${i}" aria-pressed="${l.recibo}">${l.recibo ? "Com recibo" : "Sem recibo"}</button>
+      ${NF.linhas.length > 1 ? `<button class="btn sm" data-rm="${i}" aria-label="Remover nota">✕</button>` : ""}</div></div>
+      <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 110px">Valor<input type="text" inputmode="decimal" data-vl="${i}" value="${String(l.valor).replace(".", ",")}"></label>
+      <label class="f" style="flex:3 1 220px">Nome completo<input type="text" data-nm="${i}" value="${esc(l.nome)}"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" data-cp="${i}" value="${esc(fmtCpf(l.cpf))}" placeholder="000.000.000-00"></label></div>
+      <div class="desc">${esc(l.tipo === "consulta" ? D_CONS(ddmmaa(at.data).replace(/\/(\d\d)$/, "/20$1")) : D_IMP)}</div></div>`).join("")}
+    <div class="row" style="justify-content:space-between"><button class="btn" id="add">Adicionar +</button>
+      <span class="sub" style="font-weight:600;color:${Math.abs(soma - falta) < 0.01 ? "var(--acc2)" : "var(--warn)"}">Notas: ${brl(soma, true)} · falta em nota neste atendimento: ${brl(falta, true)}</span>
+      <button class="btn pri" id="emt">Emitir ${NF.linhas.length === 1 ? "1 nota" : NF.linhas.length + " notas"}</button></div>`;
+  const ler = () => NF.linhas.forEach((l, i) => { l.valor = Number(($(`[data-vl="${i}"]`).value || "").trim().replace(/\./g, "").replace(",", ".")) || 0; l.nome = $(`[data-nm="${i}"]`).value; l.cpf = $(`[data-cp="${i}"]`).value.replace(/\D/g, ""); });
+  $("#sat").onchange = (e) => { NF.at = Number(e.target.value); NF.linhas = null; nfForm(); };
+  document.querySelectorAll("[data-tp]").forEach((b) => b.onclick = () => { ler(); const [i, tp] = b.dataset.tp.split(":"); NF.linhas[i].tipo = tp; NF.linhas[i].recibo = tp === "consulta"; nfForm(); });
+  document.querySelectorAll("[data-rc]").forEach((b) => b.onclick = () => { ler(); NF.linhas[b.dataset.rc].recibo = !NF.linhas[b.dataset.rc].recibo; nfForm(); });
+  document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { ler(); NF.linhas.splice(Number(b.dataset.rm), 1); nfForm(); });
+  $("#add").onclick = () => { ler(); NF.linhas.push({ tipo: "consulta", recibo: true, valor: 700, nome: p.nome || "", cpf: p.cpf || "" }); nfForm(); };
+  $("#emt").onclick = async () => {
+    ler();
+    const ruim = NF.linhas.find((l) => !(l.valor > 0) || l.cpf.length !== 11 || l.nome.trim().length < 3);
+    if (ruim) { toast("Confira valor, nome e CPF (11 números) de todas as notas"); return; }
+    const lista = NF.linhas.map((l) => `<li>${esc(cap(l.tipo))} ${brl(l.valor, true)} · ${esc(l.nome)}${l.recibo ? " · com recibo" : ""}</li>`).join("");
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">Atendimento de ${ddmmaa(at.data)}. Sai com a data de hoje.</p>`, "Emitir"))) return;
+    $("#emt").disabled = true;
+    try {
+      const r = await api("nf_emitir", {}, { atendimento_id: NF.at, chave: uuid(), itens: NF.linhas });
+      toast(r.repetido ? "Já tinha sido enviada" : `${r.aprovadas} nota(s) enviadas para emissão`);
+      NF.linhas = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
+    } catch (e) { toast(e.message); $("#emt").disabled = false; }
+  };
+}
+
+// ---------- ESTOQUE ----------
+const ES = { tab: "atual", cat: "todas", f: "todos", mlq: "", mlcat: "clinica" };
+const CAT = { injetaveis: "Injetáveis", descartaveis: "Descartáveis", anestesicos: "Anestésicos", medicamentos: "Medicamentos e soluções", dermocosmeticos: "Dermocosméticos", insumos: "Insumos", escritorio: "Escritório" };
+const SIT = { comprar: ["Comprar", "c-err"], acabou: ["Acabou", "c-err"], atencao: ["Acabando", "c-warn"], contar: ["Contar", "c-info"], sem_minimo: ["Sem mínimo", "c-gray"], ok: ["Ok", "c-ok"] };
+let ML = null;
+async function telaEstoque() {
+  const T = $("#tela");
+  T.innerHTML = `<div class="top"><div><span class="sub">Entradas, baixas e contagem são feitas no <a href="estoque.html">app de estoque</a></span><h1>Estoque</h1></div>
+    <button class="btn pri" id="novo">+ Adicionar produto</button></div>
+    <div class="tabs" role="tablist">${[["atual", "Estoque atual"], ["compras", "Lista de compras"], ["validade", "Validades"], ["ml", "Mercado Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
+    <div id="es" class="load">Carregando…</div>`;
+  document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { ES.tab = b.dataset.t; telaEstoque(); });
+  $("#novo").onclick = novoProduto;
+  try {
+    if (ES.tab === "ml") return await estML();
+    const d = await api("estoque");
+    ({ atual: estAtual, compras: estCompras, validade: estValidade })[ES.tab](d);
+  } catch (e) { const x = $("#es"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function estAtual(d) {
+  const ps = d.produtos || [];
+  const n = (k) => ps.filter((p) => (k === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === k)).length;
+  const v = ps.filter((p) => (ES.cat === "todas" || p.categoria === ES.cat) && (ES.f === "todos" || (ES.f === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === ES.f)));
+  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
+  <div class="kpis">${[["comprar", "Comprar agora"], ["atencao", "Acabando (menos de 14 dias)"], ["sem_minimo", "Sem mínimo definido"], ["contar", "Nunca contados"]].map(([k, l]) => `<button class="kpi" style="text-align:left;cursor:pointer;${ES.f === k ? "outline:2px solid var(--acc)" : ""}" data-sf="${k}"><span>${l}</span><b>${n(k)}</b></button>`).join("")}</div>
+  <div class="row"><button class="pill ${ES.cat === "todas" ? "on" : ""}" data-c="todas">Todas (${ps.length})</button>${Object.entries(CAT).map(([k, l]) => `<button class="pill ${ES.cat === k ? "on" : ""}" data-c="${k}">${l} (${ps.filter((p) => p.categoria === k).length})</button>`).join("")}
+    ${ES.f !== "todos" ? `<button class="pill" data-sf="todos">✕ limpar filtro</button>` : ""}</div>
+  <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Em estoque</th><th>Mínimo</th><th>Dura</th><th>Última entrada</th><th>Situação</th></tr></thead><tbody>
+  ${v.map((p) => { const s = SIT[p.situacao] || [p.situacao, "c-gray"]; return `<tr${["comprar", "acabou"].includes(p.situacao) ? ` style="background:#FDF4F2"` : ""}><td data-l="Produto"><b>${esc(p.nome)}</b>${p.fornecedor ? `<div class="sub">${esc(p.fornecedor)}</div>` : ""}</td><td data-l="Categoria">${esc(CAT[p.categoria] || p.categoria)}</td>
+    <td class="num" data-l="Em estoque"><b>${p.tem_registro ? num(p.saldo) : "?"}</b> <span class="sub">${esc(p.unidade)}</span></td>
+    <td data-l="Mínimo"><input type="number" min="0" step="any" data-min="${p.produto_id}" value="${p.minimo ?? ""}" placeholder="definir" style="width:90px" aria-label="Mínimo de ${esc(p.nome)}"></td>
+    <td data-l="Dura">${p.cobertura_dias != null ? p.cobertura_dias + " dias" : ""}</td><td data-l="Última entrada">${ddmmaa(p.ultima_entrada)}</td><td data-l="Situação"><span class="chip ${s[1]}">${s[0]}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada neste filtro.</p>`}</section></div>`;
+  document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { ES.cat = b.dataset.c; estAtual(d); });
+  document.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => { ES.f = ES.f === b.dataset.sf ? "todos" : b.dataset.sf; estAtual(d); });
+  document.querySelectorAll("[data-min]").forEach((i) => i.onchange = async () => {
+    try { await api("minimo", {}, { produto_id: Number(i.dataset.min), minimo: i.value === "" ? null : Number(i.value) }); toast("Mínimo salvo"); telaEstoque(); } catch (e) { toast(e.message); }
+  });
+}
+function estCompras(d) {
+  const ps = (d.produtos || []).filter((p) => ["comprar", "acabou", "atencao"].includes(p.situacao));
+  const porF = {}; ps.forEach((p) => (porF[p.fornecedor || "Sem fornecedor"] ||= []).push(p));
+  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">${ps.length ? Object.entries(porF).map(([f, it]) => `<section class="card"><h2 style="margin-bottom:8px">${esc(f)}</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th class="num">Tem</th><th class="num">Mínimo</th><th class="num">Sugestão de compra</th><th>Situação</th></tr></thead><tbody>
+    ${it.map((p) => { const s = SIT[p.situacao]; const fat = Number(p.fator_compra) || 1; const sug = Number(p.sugerido || 0);
+      return `<tr><td data-l="Produto"><b>${esc(p.nome)}</b></td><td class="num" data-l="Tem">${num(p.saldo)} ${esc(p.unidade)}</td><td class="num" data-l="Mínimo">${p.minimo ?? "-"}</td>
+      <td class="num" data-l="Sugestão de compra"><b>${sug ? (p.unidade_compra && fat > 1 ? `${Math.ceil(sug / fat)} ${esc(p.unidade_compra)}` : `${num(sug)} ${esc(p.unidade)}`) : "-"}</b></td><td data-l="Situação"><span class="chip ${s[1]}">${s[0]}</span></td></tr>`; }).join("")}</tbody></table></div></section>`).join("")
+    : `<section class="card"><p class="empty">Nada para comprar agora. A lista depende de dois passos: definir o mínimo de cada produto (aba Estoque atual) e registrar entradas e contagem no app de estoque.</p></section>`}</div>`;
+}
+function estValidade(d) {
+  const ls = (d.lotes || []).filter((l) => Number(l.saldo) > 0 && l.validade);
+  $("#es").outerHTML = `<section class="card" id="es">${ls.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th class="num">Saldo</th><th>Situação</th></tr></thead><tbody>
+    ${ls.map((l) => `<tr><td data-l="Produto"><b>${esc(l.nome)}</b></td><td data-l="Lote">${esc(l.lote || "")}</td><td data-l="Validade">${ddmmaa(l.validade)}</td><td class="num" data-l="Saldo">${num(l.saldo)}</td>
+      <td data-l="Situação"><span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Nenhum lote registrado ainda. Lote e validade entram pelo app de estoque, na chegada de injetáveis e anestésicos.</p>`}</section>`;
+}
+const ML_CLINICA = ["Clínica: descartáveis e insumos", "Clínica: equipamentos e apoio", "Limpeza e higiene", "Café, chá e copa", "Escritório e impressão", "Dermocosméticos e beleza", "Farmácia e suplementos"];
+async function estML() {
+  if (!ML) ML = ((await api("compras_ml")).itens || []).sort((x, y) => String(y.data || "").localeCompare(String(x.data || "")));
+  const cats = [...new Set(ML.map((c) => c.categoria).filter(Boolean))].sort();
+  const b = ES.mlq.trim().toLowerCase();
+  const v = ML.filter((c) => c.situacao !== "Reembolsado" && (ES.mlcat === "todas" || (ES.mlcat === "clinica" ? ML_CLINICA.includes(c.categoria) : c.categoria === ES.mlcat))
+    && (!b || (c.titulo || "").toLowerCase().includes(b) || (c.item || "").toLowerCase().includes(b)));
+  const ag = {}; v.forEach((c) => { const k = c.item || c.titulo; const a = (ag[k] ||= { item: k, cat: c.categoria, n: 0, qtd: 0, un: 0, total: 0, ult: null, ultv: null, unidade: c.unidade, prod: c.produto_id });
+    a.n++; a.qtd += Number(c.qtd || 0); a.un += Number(c.qtd || 0) * Number(c.un || 1); a.total += Number(c.valor || 0);
+    if (c.data && (!a.ult || c.data > a.ult)) { a.ult = c.data; a.ultv = c.valor != null && c.qtd ? Number(c.valor) / Number(c.qtd) : null; } });
+  const lista = Object.values(ag).sort((x, y) => y.total - x.total);
+  const ano = somaDias(hoje(), -365); const tot12 = v.filter((c) => c.data && c.data >= ano).reduce((t, c) => t + Number(c.valor || 0), 0);
+  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
+    <section class="card row" style="align-items:flex-end"><label class="f" style="flex:1 1 220px">Buscar produto<input type="search" id="mq" value="${esc(ES.mlq)}" placeholder="Ex.: seringa, luva"></label>
+    <label class="f">Categoria<select id="mc"><option value="clinica" ${ES.mlcat === "clinica" ? "selected" : ""}>Só da clínica</option><option value="todas" ${ES.mlcat === "todas" ? "selected" : ""}>Todas as compras</option>${cats.map((c) => `<option ${ES.mlcat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></section>
+    <div class="kpis"><div class="kpi"><span>Itens comprados (pedidos)</span><b>${v.length}</b></div><div class="kpi"><span>Gasto no período todo</span><b>${brl(v.reduce((t, c) => t + Number(c.valor || 0), 0))}</b></div><div class="kpi"><span>Últimos 12 meses</span><b>${brl(tot12)}</b></div><div class="kpi"><span>Produtos diferentes</span><b>${lista.length}</b></div></div>
+    <section class="card"><h2 style="margin-bottom:8px">Por produto</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Compras</th><th class="num">Embalagens</th><th class="num">Total gasto</th><th>Última compra</th><th class="num">Último preço</th></tr></thead><tbody>
+    ${lista.slice(0, 150).map((a) => `<tr><td data-l="Produto"><b>${esc(a.item)}</b>${a.prod ? ` <span class="chip c-ok">no estoque</span>` : ""}</td><td data-l="Categoria">${esc(a.cat || "")}</td><td class="num" data-l="Compras">${a.n}</td><td class="num" data-l="Embalagens">${num(a.qtd)}</td>
+      <td class="num" data-l="Total gasto"><b>${brl(a.total)}</b></td><td data-l="Última compra">${ddmmaa(a.ult)}</td><td class="num" data-l="Último preço">${a.ultv != null ? brl(a.ultv, true) : ""}</td></tr>`).join("")}</tbody></table></div>
+    ${lista.length > 150 ? `<p class="sub">Mostrando os 150 maiores gastos. Use a busca para achar o resto.</p>` : ""}</section>
+    <section class="card"><h2 style="margin-bottom:8px">Pedidos mais recentes</h2><div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Anúncio</th><th class="num">Qtd</th><th class="num">Valor</th></tr></thead><tbody>
+    ${v.filter((c) => c.data).slice(0, 40).map((c) => `<tr><td data-l="Data">${ddmmaa(c.data)}</td><td data-l="Anúncio">${esc(c.titulo || "")}</td><td class="num" data-l="Qtd">${c.qtd ?? ""}</td><td class="num" data-l="Valor">${brl(c.valor, true)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+  let t; $("#mq").oninput = (e) => { ES.mlq = e.target.value; clearTimeout(t); t = setTimeout(() => { const pos = e.target.selectionStart; estML().then(() => { const i = $("#mq"); i.focus(); i.setSelectionRange(pos, pos); }); }, 300); };
+  $("#mc").onchange = (e) => { ES.mlcat = e.target.value; estML(); };
+}
+function novoProduto() {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>Novo produto</h2>
+    <label class="f">Nome<input type="text" id="pn" placeholder="Ex.: Agulha 30G 13mm"></label>
+    <label class="f">Categoria<select id="pc">${Object.entries(CAT).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+    <div class="row"><label class="f" style="flex:1">Conta em<input type="text" id="pu" placeholder="unidade, frasco, ampola"></label><label class="f" style="flex:1">Mínimo<input type="number" min="0" step="any" id="pm"></label></div>
+    <div class="row"><label class="f" style="flex:1">Chega em (opcional)<input type="text" id="puc" placeholder="caixa, pacote"></label><label class="f" style="flex:1">Quantas vêm em cada<input type="number" min="1" id="pf" placeholder="1"></label></div>
+    <p class="sub" style="margin:0">Injetáveis e anestésicos pedem lote e validade na entrada.</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-n>Cancelar</button><button class="btn pri" data-s>Salvar</button></div></div>`;
+  document.body.appendChild(m); $("#pn").focus();
+  m.querySelector("[data-n]").onclick = () => m.remove();
+  m.querySelector("[data-s]").onclick = async () => {
+    try { await api("produto", {}, { nome: $("#pn").value, categoria: $("#pc").value, unidade: $("#pu").value || "unidade", minimo: $("#pm").value, unidade_compra: $("#puc").value, fator_compra: $("#pf").value });
+      m.remove(); toast("Produto cadastrado"); ES.tab = "atual"; telaEstoque(); } catch (e) { toast(e.message); }
+  };
+}
+
+// ---------- início ----------
+if (!pin()) telaPin(); else api("ping").then(iniciar).catch((e) => { if (e.message !== "PIN") telaPin(e.message); });
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+// Edge Function "sistema" · Clínica TM
+// Servidor do sistema web (sistema.html). Mesmo PIN do app de fechamento (header x-app-pin = APP_PIN).
+// Só lê e grava pelas funções do banco (security definer); nenhum segredo vai para o site.
+//
+//   GET  ?acao=ping
+//   GET  ?acao=agenda&inicio=AAAA-MM-DD&fim=AAAA-MM-DD
+//   POST ?acao=envio            {id, tipo: confirmacao|lembrete|podemos, marcar: true|false}
+//   GET  ?acao=atendimentos&de=&ate=
+//   GET  ?acao=pacientes&q=
+//   GET  ?acao=paciente&id=
+//   GET  ?acao=notas&ate=        pendentes + programadas até a data
+//   GET  ?acao=emitidas&de=&ate=&q=
+//   POST ?acao=nf_aprovar       {itens:[{id, valor?}]}
+//   GET  ?acao=nf_atendimentos&paciente_id=
+//   POST ?acao=nf_emitir        {atendimento_id, chave, itens:[{tipo, valor, recibo, nome, cpf}]}
+//   GET  ?acao=estoque
+//   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
+//   POST ?acao=minimo           {produto_id, minimo}
+//   GET  ?acao=compras_ml
+//   POST ?acao=atualizar_agenda  pede ao espelho do Amigo uma leitura agora
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type, x-app-pin, x-admin-key, x-usuario, authorization, apikey",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const CATS = ["injetaveis", "descartaveis", "anestesicos", "medicamentos", "dermocosmeticos", "insumos", "escritorio"];
+
+const cache: Record<string, string> = {};
+async function segredo(nome: string): Promise<string> {
+  if (cache[nome]) return cache[nome];
+  const env = Deno.env.get(nome);
+  if (env) return (cache[nome] = env.trim());
+  const { data } = await sb.rpc("get_app_secret", { p_name: nome });
+  if (!data) throw new Error(`Segredo ${nome} não configurado`);
+  return (cache[nome] = String(data).trim());
+}
+
+async function rpc(nome: string, args: Record<string, unknown>) {
+  const { data, error } = await sb.rpc(nome, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+function datas(url: URL, a: string, b: string) {
+  const x = url.searchParams.get(a) ?? "", y = url.searchParams.get(b) ?? "";
+  if (!DATA.test(x) || !DATA.test(y)) throw new Error("datas inválidas");
+  if (x > y) throw new Error("período invertido");
+  return [x, y];
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const url = new URL(req.url);
+  const acao = url.searchParams.get("acao") ?? "";
+  try {
+    const pin = req.headers.get("x-app-pin") ?? "", adm = req.headers.get("x-admin-key") ?? "";
+    const okPin = !!pin && pin === (await segredo("APP_PIN"));
+    const okAdm = !okPin && !!adm && adm === (await segredo("ADMIN_KEY")); // rotinas e testes internos
+    if (!okPin && !okAdm) return json({ erro: "PIN inválido" }, 401);
+    const por = `sistema:${(req.headers.get("x-usuario") ?? "recepção").slice(0, 40)}`;
+    const corpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+
+    switch (acao) {
+      case "ping":
+        return json({ ok: true });
+
+      case "agenda": {
+        const [i, f] = datas(url, "inicio", "fim");
+        return json({ itens: await rpc("sistema_agenda", { p_inicio: i, p_fim: f }), atualizado_em: await rpc("sistema_ultima_sync", {}) });
+      }
+      case "envio": {
+        const tipo = String(corpo.tipo ?? "");
+        if (!["confirmacao", "lembrete", "podemos"].includes(tipo) || !Number(corpo.id)) return json({ erro: "dados inválidos" }, 400);
+        return json(await rpc("sistema_envio_marcar", { p_attendance: Number(corpo.id), p_tipo: tipo, p_marcar: !!corpo.marcar, p_por: por }));
+      }
+      case "atualizar_agenda": {
+        await rpc("sync_amigo_agora", { params: "" });
+        return json({ ok: true });
+      }
+
+      case "atendimentos": {
+        const [d, a] = datas(url, "de", "ate");
+        return json({ itens: await rpc("sistema_atendimentos", { p_de: d, p_ate: a }) });
+      }
+
+      case "pacientes":
+        return json({ itens: await rpc("sistema_pacientes", { p_q: (url.searchParams.get("q") ?? "").slice(0, 80) }) });
+      case "paciente": {
+        const id = Number(url.searchParams.get("id"));
+        if (!id) return json({ erro: "id inválido" }, 400);
+        return json(await rpc("sistema_paciente", { p_id: id }));
+      }
+
+      case "notas": {
+        const ate = url.searchParams.get("ate") ?? "";
+        if (!DATA.test(ate)) return json({ erro: "data inválida" }, 400);
+        return json(await rpc("sistema_notas", { p_ate: ate }));
+      }
+      case "emitidas": {
+        const [d, a] = datas(url, "de", "ate");
+        return json({ itens: await rpc("sistema_notas_emitidas", { p_de: d, p_ate: a, p_q: (url.searchParams.get("q") ?? "").slice(0, 80) }) });
+      }
+      case "nf_aprovar": {
+        const itens = (Array.isArray(corpo.itens) ? corpo.itens : [])
+          .filter((x: any) => Number(x?.id) > 0)
+          .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor) }));
+        if (!itens.length) return json({ erro: "Nenhuma nota" }, 400);
+        return json(await rpc("sistema_nf_aprovar", { p_itens: itens, p_por: por }));
+      }
+      case "nf_atendimentos": {
+        const id = Number(url.searchParams.get("paciente_id"));
+        if (!id) return json({ erro: "id inválido" }, 400);
+        return json(await rpc("sistema_atendimentos_paciente", { p_id: id }));
+      }
+      case "nf_emitir": {
+        const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).map((x: any) => ({
+          tipo: x?.tipo === "imposto" ? "imposto" : "consulta", valor: Number(x?.valor) || 0, recibo: !!x?.recibo,
+          nome: String(x?.nome ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""),
+        }));
+        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? "") }));
+      }
+
+      case "estoque": {
+        const { data: produtos, error } = await sb.from("v_estoque_compras")
+          .select("produto_id, nome, categoria, unidade, unidade_compra, fator_compra, minimo, fornecedor, saldo, tem_registro, ultima_entrada, ultima_contagem, ultimo_custo, consumo_dia, cobertura_dias, proxima_validade, situacao, sugerido")
+          .order("nome");
+        if (error) throw new Error(error.message);
+        const { data: todos } = await sb.from("v_estoque_saldo")
+          .select("produto_id, nome, categoria, unidade, unidade_compra, fator_compra, minimo, fornecedor, saldo, tem_registro, ultima_entrada, ultima_contagem, ultimo_custo, consumo_dia, cobertura_dias, proxima_validade, situacao")
+          .order("nome");
+        const { data: lotes } = await sb.from("v_estoque_lotes").select("produto_id, nome, lote, validade, saldo, dias_para_vencer").order("validade", { nullsFirst: false });
+        const sug = new Map((produtos ?? []).map((p: any) => [p.produto_id, p.sugerido]));
+        return json({ produtos: (todos ?? []).map((p: any) => ({ ...p, sugerido: sug.get(p.produto_id) ?? null })), lotes: lotes ?? [] });
+      }
+      case "produto": {
+        const nome = String(corpo.nome ?? "").trim();
+        if (nome.length < 2) return json({ erro: "Nome do produto" }, 400);
+        if (!CATS.includes(corpo.categoria)) return json({ erro: "Categoria inválida" }, 400);
+        const fator = Number(corpo.fator_compra) > 0 ? Number(corpo.fator_compra) : 1;
+        const minimo = corpo.minimo === "" || corpo.minimo == null ? null : Math.max(0, Number(corpo.minimo));
+        const { data, error } = await sb.from("estoque_produtos").insert({
+          nome, categoria: corpo.categoria, unidade: String(corpo.unidade || "unidade").trim(), unidade_compra: String(corpo.unidade_compra ?? "").trim() || null,
+          fator_compra: fator, minimo, controla_lote: ["injetaveis", "anestesicos"].includes(corpo.categoria),
+        }).select("id").single();
+        if (error) return json({ erro: error.code === "23505" ? "Já existe um produto com esse nome" : error.message }, 400);
+        return json({ ok: true, id: data.id });
+      }
+      case "minimo": {
+        const id = Number(corpo.produto_id);
+        const minimo = corpo.minimo === "" || corpo.minimo == null ? null : Math.max(0, Number(corpo.minimo));
+        if (!id || (minimo != null && !Number.isFinite(minimo))) return json({ erro: "dados inválidos" }, 400);
+        const { error } = await sb.from("estoque_produtos").update({ minimo }).eq("id", id);
+        if (error) throw new Error(error.message);
+        return json({ ok: true });
+      }
+
+      case "compras_ml":
+        return json(await rpc("sistema_compras_ml", {}));
+
+      default:
+        return json({ erro: "Rota desconhecida" }, 404);
+    }
+  } catch (e) {
+    return json({ ok: false, erro: (e as Error).message }, 500);
+  }
+});

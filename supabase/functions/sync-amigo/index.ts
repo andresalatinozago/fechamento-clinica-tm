@@ -34,19 +34,25 @@ const somaDias = (s: string, n: number) => { const d = new Date(`${s}T12:00:00Z`
 const hojeSP = () => iso(new Date(Date.now() - 3 * 3600_000));
 
 async function syncAgenda(inicio: string, fim: string) {
-  let lidos = 0, alterados = 0;
+  let lidos = 0, alterados = 0, sumidos = 0;
   for (let a = inicio; a <= fim; a = somaDias(a, 85)) {
     const b = somaDias(a, 84) < fim ? somaDias(a, 84) : fim;
     const r = await amigo(`attendances?start_date=${a}&end_date=${b}&status=ALL`);
-    const itens = r?.data ?? [];
+    if (!r || !Array.isArray(r.data)) continue; // resposta estranha: não marca nada como sumido
+    const itens = r.data;
     lidos += itens.length;
     if (itens.length) {
       const { data, error } = await sb.rpc("amigo_upsert_agendamentos", { itens });
       if (error) throw new Error(`Banco (agenda): ${error.message}`);
       alterados += data ?? 0;
+      // O Amigo apaga o agendamento quando a paciente desmarca: o que estava no período e não veio, sumiu.
+      const ids = itens.map((x: any) => Number(x.id)).filter((x: number) => x > 0);
+      const m = await sb.rpc("amigo_marcar_sumidos", { p_inicio: a, p_fim: b, p_ids: ids });
+      if (m.error) throw new Error(`Banco (sumidos): ${m.error.message}`);
+      sumidos += m.data ?? 0;
     }
   }
-  return { lidos, alterados };
+  return { lidos, alterados, sumidos };
 }
 
 async function syncPacientes(lim: number) {
