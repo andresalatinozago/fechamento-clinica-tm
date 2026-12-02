@@ -524,7 +524,7 @@ async function nfForm() {
 }
 
 // ---------- ESTOQUE ----------
-const ES = { tab: "atual", cat: "todas", f: "todos", mlq: "", mlcat: "clinica" };
+const ES = { tab: "atual", cat: "todas", f: "todos", mlq: "", mlcat: "clinica", hdias: 90, htipo: "todos" };
 const CAT = { injetaveis: "Injetáveis", descartaveis: "Descartáveis", anestesicos: "Anestésicos", medicamentos: "Medicamentos e soluções", dermocosmeticos: "Dermocosméticos", insumos: "Insumos", escritorio: "Escritório" };
 const SIT = { comprar: ["Comprar", "c-err"], acabou: ["Acabou", "c-err"], atencao: ["Acabando", "c-warn"], contar: ["Contar", "c-info"], sem_minimo: ["Sem mínimo", "c-gray"], ok: ["Ok", "c-ok"] };
 let ML = null;
@@ -532,12 +532,13 @@ async function telaEstoque() {
   const T = $("#tela");
   T.innerHTML = `<div class="top"><div><span class="sub">Entradas, baixas e contagem são feitas no <a href="estoque.html">app de estoque</a></span><h1>Estoque</h1></div>
     <button class="btn pri" id="novo">+ Adicionar produto</button></div>
-    <div class="tabs" role="tablist">${[["atual", "Estoque atual"], ["compras", "Lista de compras"], ["validade", "Validades"], ["ml", "Mercado Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
+    <div class="tabs" role="tablist">${[["atual", "Estoque atual"], ["compras", "Lista de compras"], ["validade", "Validades"], ["hist", "Histórico"], ["ml", "Mercado Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
     <div id="es" class="load">Carregando…</div>`;
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { ES.tab = b.dataset.t; telaEstoque(); });
   $("#novo").onclick = novoProduto;
   try {
     if (ES.tab === "ml") return await estML();
+    if (ES.tab === "hist") return await estHist();
     const d = await api("estoque");
     ({ atual: estAtual, compras: estCompras, validade: estValidade })[ES.tab](d);
   } catch (e) { const x = $("#es"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
@@ -575,6 +576,30 @@ function estValidade(d) {
   $("#es").outerHTML = `<section class="card" id="es">${ls.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th class="num">Saldo</th><th>Situação</th></tr></thead><tbody>
     ${ls.map((l) => `<tr><td data-l="Produto"><b>${esc(l.nome)}</b></td><td data-l="Lote">${esc(l.lote || "")}</td><td data-l="Validade">${ddmmaa(l.validade)}</td><td class="num" data-l="Saldo">${num(l.saldo)}</td>
       <td data-l="Situação"><span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Nenhum lote registrado ainda. Lote e validade entram pelo app de estoque, na chegada de injetáveis e anestésicos.</p>`}</section>`;
+}
+const HT = { contagem: ["Contagem", "c-ok"], entrada: ["Entrada", "c-ok"], uso: ["Uso", "c-warn"], descarte: ["Descarte", "c-err"], vencido: ["Vencido", "c-err"], ajuste: ["Ajuste", ""] };
+const quandoH = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
+const sinal = (v) => (Number(v) > 0 ? "+" : "") + num(v);
+async function estHist() {
+  const ev = (await api("estoque_historico", { dias: ES.hdias })).eventos || [];
+  const v = ev.filter((e) => ES.htipo === "todos" || (ES.htipo === "baixa" ? ["uso", "descarte", "vencido"].includes(e.tipo) : e.tipo === ES.htipo));
+  const n = (t) => ev.filter((e) => t === "baixa" ? ["uso", "descarte", "vencido"].includes(e.tipo) : e.tipo === t).length;
+  const corpo = (e) => {
+    const it = e.itens || [];
+    if (e.tipo === "contagem") return `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th class="num">Sistema tinha</th><th class="num">Contou</th><th class="num">Diferença</th></tr></thead><tbody>
+      ${it.map((i) => { const d = Number(i.contado) - Number(i.esperado); return `<tr><td data-l="Produto"><b>${esc(i.nome)}</b> <span class="sub">${esc(i.unidade || "")}</span></td><td class="num" data-l="Sistema tinha">${num(i.esperado)}</td><td class="num" data-l="Contou"><b>${num(i.contado)}</b></td><td class="num" data-l="Diferença">${d ? `<span class="chip ${d < 0 ? "c-err" : "c-warn"}">${sinal(d)}</span>` : `<span class="sub">igual</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+    if (e.tipo === "entrada") return `<p class="sub" style="margin:0 0 6px">${[e.fornecedor, e.nf ? `NF ${esc(e.nf)}` : "sem número de NF", e.foto ? "com foto da nota" : "sem foto", e.valor != null ? brl(e.valor, true) : "", e.bonificacao ? "bonificação" : ""].filter(Boolean).map(esc).join(" · ")}</p>
+      <ul style="margin:0;padding-left:18px">${it.map((i) => `<li><b>${sinal(i.quantidade)} ${esc(i.unidade || "")}</b> ${esc(i.nome)}${i.lote ? ` <span class="sub">lote ${esc(i.lote)}${i.validade ? `, val. ${ddmmaa(i.validade)}` : ""}</span>` : ""}</li>`).join("")}</ul>`;
+    return `<ul style="margin:0;padding-left:18px">${it.map((i) => `<li><b>${sinal(i.quantidade)} ${esc(i.unidade || "")}</b> ${esc(i.nome)}${i.lote ? ` <span class="sub">lote ${esc(i.lote)}</span>` : ""}${e.paciente ? ` <span class="sub">· ${esc(e.paciente)}</span>` : ""}${e.pelo_fechamento ? ` <span class="sub">· pelo app de fechamento</span>` : ""}</li>`).join("")}</ul>`;
+  };
+  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
+    <section class="card row" style="align-items:flex-end"><label class="f">Período<select id="hd">${[[7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [365, "12 meses"]].map(([d, l]) => `<option value="${d}" ${ES.hdias === d ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <div class="row">${[["todos", `Tudo (${ev.length})`], ["contagem", `Contagens (${n("contagem")})`], ["entrada", `Entradas (${n("entrada")})`], ["baixa", `Baixas (${n("baixa")})`], ["ajuste", `Ajustes (${n("ajuste")})`]].map(([k, l]) => `<button class="pill ${ES.htipo === k ? "on" : ""}" data-ht="${k}">${l}</button>`).join("")}</div></section>
+    ${v.length ? v.map((e) => `<section class="card"><div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:8px"><h2 style="margin:0"><span class="chip ${(HT[e.tipo] || ["", ""])[1]}">${(HT[e.tipo] || [e.tipo])[0]}</span> ${quandoH(e.quando)}</h2>
+      <span class="sub">${e.tipo === "contagem" ? `${(e.itens || []).length} ${(e.itens || []).length === 1 ? "item contado" : "itens contados"}` : e.tipo === "entrada" && e.data ? `chegou em ${ddmmaa(e.data)}` : ""}${e.obs ? ` · ${esc(e.obs)}` : ""}</span></div>${corpo(e)}</section>`).join("")
+      : `<section class="card"><p class="empty">Nada registrado nesse período.</p></section>`}</div>`;
+  $("#hd").onchange = (x) => { ES.hdias = Number(x.target.value); estHist(); };
+  document.querySelectorAll("[data-ht]").forEach((b) => b.onclick = () => { ES.htipo = b.dataset.ht; estHist(); });
 }
 const ML_CLINICA = ["Clínica: descartáveis e insumos", "Clínica: equipamentos e apoio", "Limpeza e higiene", "Café, chá e copa", "Escritório e impressão", "Dermocosméticos e beleza", "Farmácia e suplementos"];
 async function estML() {

@@ -17,6 +17,7 @@
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
 //   POST ?acao=minimo           {produto_id, minimo}
 //   GET  ?acao=compras_ml
+//   GET  ?acao=estoque_historico&dias=90   contagens, entradas e baixas
 //   POST ?acao=atualizar_agenda  pede ao espelho do Amigo uma leitura agora
 //   GET  ?acao=conferencia       combinados do WhatsApp (gravados pelo Claude) x agenda do Amigo
 //   POST ?acao=conferencia_resolver {id}
@@ -176,6 +177,11 @@ Deno.serve(async (req) => {
         const { error } = await sb.from("estoque_produtos").update({ minimo }).eq("id", id);
         if (error) throw new Error(error.message);
         return json({ ok: true });
+      }
+
+      case "estoque_historico": {
+        const dias = Math.min(Math.max(Number(url.searchParams.get("dias")) || 90, 1), 730);
+        return json({ eventos: await rpc("sistema_estoque_historico", { p_dias: dias }) });
       }
 
       case "compras_ml":
