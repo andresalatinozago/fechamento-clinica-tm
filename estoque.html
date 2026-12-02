@@ -87,6 +87,8 @@
   .cont .s{font-size:13px;color:var(--muted)}
   .cont .dif{color:var(--err);font-weight:700}
   .cont input{text-align:center;font-size:20px;padding:12px 8px}
+  .cont .un{font-size:12px;font-weight:700;color:var(--ink,#222);text-align:center;margin-top:4px}
+  .cont .em{font-size:13px;margin-top:2px}
   .prev img{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#eee;margin-top:12px}
   .prev .pdf{padding:14px;background:var(--soft);border-radius:12px;margin-top:12px}
   .ok-list{margin:16px 0 0;padding:0;list-style:none;text-align:left}
@@ -223,7 +225,7 @@
 <!-- CONTAGEM -->
 <section id="tela-contagem" class="screen">
   <header><button class="voltar" onclick="voltarInicio()">← Voltar</button><h1>Contagem</h1><span style="width:60px"></span></header>
-  <div class="hint" style="margin:-6px 2px 12px">Digite quanto tem de cada item. O que não contar, deixe em branco.</div>
+  <div class="hint" style="margin:-6px 2px 12px">Digite quanto tem de cada item, <b>na unidade que aparece embaixo do campo</b> (ex.: seringas soltas, não caixas). Caixa aberta pela metade pode ser 0,5 só quando a unidade for caixa. O que não contar, deixe em branco.</div>
   <div class="chips" id="cont-cats" style="margin-bottom:12px"></div>
   <div class="card" id="cont-lista"></div>
   <div id="cont-err" class="err-box"></div>
@@ -488,11 +490,12 @@ function desenharContagem(){
   const cats=[["todos","Todos"]].concat(Object.keys(CAT_GRUPO).filter(c=>DADOS.produtos.some(p=>p.categoria===c)).map(c=>[c,CAT_GRUPO[c]]));
   chips($("cont-cats"), cats, cont.cat, v=>{ cont.cat=v; desenharContagem(); });
   const lista=DADOS.produtos.filter(p=>cont.cat==="todos"||p.categoria===cont.cat);
-  $("cont-lista").innerHTML = lista.length ? lista.map(p=>`<div class="cont"><div><div>${esc(p.nome)}</div><div class="s" id="cs-${p.produto_id}">${subCont(p)}</div></div>
-    <input inputmode="decimal" placeholder="${esc(p.unidade)}" value="${esc(cont.v[p.produto_id]??"")}" oninput="setCont(${p.produto_id},this.value)" aria-label="Quantidade de ${esc(p.nome)}"></div>`).join("")
+  $("cont-lista").innerHTML = lista.length ? lista.map(p=>`<div class="cont"><div><div>${esc(p.nome)}</div><div class="em"><b>Conte em: ${esc(unPlural(p.unidade))}</b>${p.unidade_compra&&Number(p.fator_compra)>1?` <span class="s">(1 ${esc(p.unidade_compra)} = ${fmtN(p.fator_compra)})</span>`:""}</div><div class="s" id="cs-${p.produto_id}">${subCont(p)}</div></div>
+    <div><input inputmode="decimal" placeholder="0" value="${esc(cont.v[p.produto_id]??"")}" oninput="setCont(${p.produto_id},this.value)" aria-label="Quantidade de ${esc(p.nome)} em ${esc(unPlural(p.unidade))}"><div class="un">${esc(unPlural(p.unidade))}</div></div></div>`).join("")
     : `<div class="hint" style="margin:0">Nenhum produto.</div>`;
   atualizarCont();
 }
+function unPlural(un){ return plural(2,un||"unidade").replace(/^2 /,""); }
 function subCont(p){
   const v=cont.v[p.produto_id];
   let t = p.tem_registro ? `Sistema: ${plural(p.saldo,p.unidade)}` : "Primeira contagem";
