@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fechamento TM">
 <meta name="theme-color" content="#f6f1ea">
@@ -15,7 +15,8 @@
     --accent:#8a5a44; --accent-ink:#fff; --soft:#f1e6dc; --ok:#2f7a4f; --err:#b3261e;
     --r:16px;
   }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   main{max-width:560px;margin:0 auto;padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
   header{display:flex;align-items:baseline;justify-content:space-between;padding:8px 2px 14px}
@@ -52,7 +53,11 @@
   .sub .row2 label.lbl{margin-top:4px}
   .lp{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px}
   .lp-top{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px}
-  .lp-x{background:none;border:0;color:var(--muted);font-size:14px;padding:4px 6px}
+  .lp-x{background:#fff;border:1.5px solid var(--err);color:var(--err);font:inherit;font-size:15px;font-weight:600;border-radius:999px;padding:8px 14px;min-height:40px}
+  .card.alerta{border:2px solid var(--err);box-shadow:0 0 0 4px #fbeceb}
+  .falta{background:#fbeceb;color:var(--err);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:15px;font-weight:550}
+  @keyframes treme{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .card.treme{animation:treme .3s 2}
   .lp label.lbl{margin-top:6px}
   input[readonly]{background:var(--soft)}
   .hint{font-size:14px;color:var(--muted);margin-top:8px}
@@ -103,7 +108,7 @@
 <section id="tela-form" class="screen">
   <header><h1>Fechamento</h1><small id="hoje"></small></header>
 
-  <div class="card">
+  <div class="card" id="card-pac">
     <h2>Paciente <span class="req">*</span></h2>
     <div id="agenda"><div class="hint">Carregando agenda do Amigo…</div></div>
     <button class="link" id="btn-outro" onclick="pacienteAvulso()">Paciente não está na lista</button>
@@ -117,7 +122,13 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-cpf">
+    <h2>CPF do paciente <span class="req">*</span></h2>
+    <input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
+    <div class="hint" id="cpf-hint">Selecione o paciente para puxar o CPF do cadastro.</div>
+  </div>
+
+  <div class="card" id="card-pag">
     <h2>Pagamento <span class="req">*</span></h2>
     <div class="hint" style="margin-top:0">Toque no método para adicionar. Dá pra repetir (ex.: dois cartões).</div>
     <div class="chips" id="formas"></div>
@@ -129,7 +140,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-proc">
     <h2>Procedimento realizado <span class="req">*</span></h2>
     <div class="chips" id="procs"></div>
     <div id="box-novo" class="sub hide">
@@ -142,15 +153,9 @@
     </div>
     <label class="lbl">Observação do procedimento (opcional)</label>
     <textarea id="obs" placeholder="Ex.: preenchimento labial, botox terço superior"></textarea>
-    <div id="box-prod" class="hide">
-      <label class="lbl">Produtos usados (opcional)</label>
-      <div class="hint" style="margin-top:0">Toque no produto aplicado. O lote vai para o prontuário e a baixa do estoque é automática.</div>
-      <div class="chips" id="prods" style="margin-top:8px"></div>
-      <div id="linhas-prod"></div>
-    </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-prox">
     <h2>Agendou próxima consulta? <span class="req">*</span></h2>
     <div class="seg" id="seg-prox">
       <button class="chip" data-v="1">Sim</button><button class="chip" data-v="0">Não</button>
@@ -163,7 +168,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-antiga">
     <h2>Paciente antiga? <span class="req">*</span></h2>
     <div class="seg" id="seg-antiga">
       <button class="chip" data-v="1">Sim</button><button class="chip" data-v="0">Não</button>
@@ -174,7 +179,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-nf">
     <h2>Nota fiscal <span class="req">*</span></h2>
     <div class="chips" id="nfs"></div>
     <div id="box-nf" class="hide">
@@ -197,7 +202,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="card-recibo">
     <h2>Recibo / comprovante <span class="req" id="req-recibo">*</span></h2>
     <div class="hint" id="hint-recibo" style="margin:-4px 0 12px">Obrigatório quando houver pagamento.</div>
     <div class="foto">
@@ -209,9 +214,9 @@
     <div class="prev" id="prev"></div>
   </div>
 
-  <div class="card" id="card-emitir">
-    <h2>Emitir NF agora?</h2>
-    <div class="hint" style="margin:-4px 0 12px">Opcional. Sai na hora, com recibo no Amigo, anexo no prontuário e envio no WhatsApp. O bloco "Nota fiscal" acima continua sendo o controle das notas.</div>
+  <div class="card hide" id="card-emitir">
+    <h2>Emitir NF agora? <span class="req">*</span></h2>
+    <div class="hint" style="margin:-4px 0 12px">Escolha Sim ou Não. Com Sim, a nota sai na hora, com recibo no Amigo, anexo no prontuário e envio no WhatsApp. O bloco "Nota fiscal" acima continua sendo o controle das notas.</div>
     <div class="chips" id="emitir-sn"></div>
     <div id="box-emitir" class="hide">
       <div id="emitir-linhas"></div>
@@ -256,7 +261,7 @@ const $ = (id) => document.getElementById(id);
 let st;
 
 function estadoInicial(){
-  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], usados:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null };
+  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], usados:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null, emitirSN:null, cpfParcial:null };
 }
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
@@ -396,7 +401,7 @@ async function carregarAgenda(){
         if(p.fechado && !confirm(`${p.nome} já foi fechada hoje. Fazer outro fechamento mesmo assim?`)) return;
         st.paciente=p; st.tomador=null; $("box-avulso").classList.add("hide"); $("nome").value="";
         [...box.children].forEach(x=>x.classList.toggle("on",x===b));
-        $("data").value = hojeISO(); setHora($("hora"), p.hora); atualizar();
+        $("data").value = hojeISO(); setHora($("hora"), p.hora); setTimeout(()=>limparAlerta($("card-pac")),250); carregarCPF(); atualizar();
       };
       box.appendChild(b);
     });
@@ -405,39 +410,16 @@ async function carregarAgenda(){
     box.innerHTML=`<div class="warn">Não consegui abrir a agenda do Amigo (${esc(e.message)}). Digite o nome abaixo.</div>`; pacienteAvulso();
   }
 }
-function pacienteAvulso(){ st.paciente=null; st.tomador=null; [...$("agenda").children].forEach(x=>x.classList.remove("on")); $("box-avulso").classList.remove("hide"); $("nome").focus(); atualizar(); }
+function pacienteAvulso(){ st.paciente=null; st.tomador=null; st.cpfParcial=null; $("cpf").value=""; cpfHint(); [...$("agenda").children].forEach(x=>x.classList.remove("on")); $("box-avulso").classList.remove("hide"); $("nome").focus(); atualizar(); }
 
 async function carregarListas(){
   try{ const r=await api("listas"); LISTA_PROCS=r.procedimentos; LISTA_PRODS=r.produtos||[]; }catch(e){ LISTA_PROCS=["Consulta","Retorno","Botox","Preenchimento","Sculptra","Ultraformer","Laser","NCTF","Mesoterapia capilar","Peeling","Limpeza de pele","Remoção de lesão","Hialuronidase"]; }
   montarProcs(); montarProds();
 }
 
-// ---------- produtos usados (baixa no estoque) ----------
-let LISTA_PRODS=[], seqUso=0;
-const dataCurta = (iso) => iso ? `${iso.slice(8,10)}/${iso.slice(5,7)}/${iso.slice(2,4)}` : "";
-function montarProds(){
-  $("box-prod").classList.toggle("hide", !LISTA_PRODS.length);
-  chips($("prods"), LISTA_PRODS.map(p=>[String(p.id), p.nome]), true, (v)=>addUsado(Number(v)));
-}
-function addUsado(id){
-  const p=LISTA_PRODS.find(x=>x.id===id); if(!p) return;
-  st.usados.push({ k:++seqUso, produto_id:id, quantidade:1, lote:(p.lotes[0]||{}).lote||"" });
-  desenharUsados();
-}
-function remUsado(k){ st.usados=st.usados.filter(u=>u.k!==k); desenharUsados(); }
-function setUsado(k, campo, el){ const u=st.usados.find(x=>x.k===k); if(!u) return;
-  u[campo] = campo==="quantidade" ? (parseFloat(String(el.value).replace(",","."))||0) : el.value; }
-function desenharUsados(){
-  $("linhas-prod").innerHTML = st.usados.map(u=>{
-    const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{nome:"?",unidade:"",lotes:[]};
-    const lote = p.lotes.length
-      ? `<select onchange="setUsado(${u.k},'lote',this)">${p.lotes.map(l=>`<option value="${esc(l.lote)}" ${l.lote===u.lote?"selected":""}>${esc(l.lote)}${l.validade?` · vence ${dataCurta(l.validade)}`:""} · tem ${Number(l.saldo)}</option>`).join("")}<option value="" ${u.lote===""?"selected":""}>Não sei o lote</option></select>`
-      : `<input type="text" value="${esc(u.lote)}" oninput="setUsado(${u.k},'lote',this)" placeholder="lote">`;
-    return `<div class="lp"><div class="lp-top"><span>${esc(p.nome)}</span><button class="lp-x" onclick="remUsado(${u.k})">Remover</button></div>
-      <div class="row2"><div><label class="lbl">Quantidade (${esc(p.unidade)})</label><input inputmode="decimal" value="${u.quantidade}" oninput="setUsado(${u.k},'quantidade',this)"></div>
-      <div><label class="lbl">Lote (opcional)</label>${lote}</div></div></div>`;
-  }).join("");
-}
+// Produtos usados saiu do app em 02/12/2026 (a baixa de estoque fica no sistema de estoque)
+let LISTA_PRODS=[];
+function montarProds(){}
 
 // ---------- recibo (comprime foto) ----------
 async function escolherArquivo(file){
@@ -508,6 +490,7 @@ function escolherNF(v,auto){
   st.nf=v; if(!auto) st.nfTocado=true;
   [...$("nfs").children].forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   $("box-nf").classList.toggle("hide",v!=="com"); if(v==="com") abrirNF();
+  mostrarEmitir();
 }
 
 // ---------- emitir NF agora ----------
@@ -516,12 +499,13 @@ function cpfOk(c){ c=String(c||"").replace(/\D/g,""); if(!/^\d{11}$/.test(c)||/^
 function fmtCPF(v){ const d=String(v||"").replace(/\D/g,"").slice(0,11); return d.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2"); }
 let seqEmit=0;
 async function dadosTomador(){
-  if(st.tomador) return st.tomador;
-  st.tomador={ nome:nomeAtual(), cpf:"" };
+  if(st.tomador){ if(cpfOk($("cpf").value)) st.tomador.cpf=$("cpf").value; return st.tomador; }
+  st.tomador={ nome:nomeAtual(), cpf:cpfOk($("cpf").value)?$("cpf").value:"" };
   if(st.paciente?.patient_id){ try{ const r=await api("paciente",{},`&amigo_id=${st.paciente.patient_id}`); if(r.nome) st.tomador.nome=r.nome; if(r.cpf) st.tomador.cpf=r.cpf; }catch{} }
   return st.tomador;
 }
 async function escolherEmitir(sim){
+  st.emitirSN=sim; limparAlerta($("card-emitir"));
   [...$("emitir-sn").children].forEach(b=>b.classList.toggle("on",b.dataset.v===(sim?"sim":"nao")));
   $("box-emitir").classList.toggle("hide",!sim);
   if(!sim){ st.emitir=null; desenharEmitir(); return; }
@@ -534,9 +518,13 @@ async function escolherEmitir(sim){
 }
 async function addEmitir(){ const t=await dadosTomador(); (st.emitir=st.emitir||[]).push({k:++seqEmit,tipo:"consulta",valor:0,recibo:true,nome:t.nome,cpf:fmtCPF(t.cpf)}); desenharEmitir(); }
 function remEmitir(k){ st.emitir=st.emitir.filter(e=>e.k!==k); if(!st.emitir.length){ escolherEmitir(false); return; } desenharEmitir(); }
+function mostrarEmitir(){
+  const on = st.nf==="com"; $("card-emitir").classList.toggle("hide",!on);
+  if(!on && st.emitirSN!==null){ st.emitirSN=null; st.emitir=null; desenharEmitir(); }
+}
 function desenharEmitir(){
   const box=$("emitir-linhas"); box.innerHTML="";
-  if(!st.emitir){ $("box-emitir").classList.add("hide"); [...$("emitir-sn").children].forEach(b=>b.classList.remove("on")); $("emitir-total").innerHTML=""; return; }
+  if(!st.emitir){ $("box-emitir").classList.add("hide"); [...$("emitir-sn").children].forEach(b=>b.classList.toggle("on", st.emitirSN===false && b.dataset.v==="nao")); $("emitir-total").innerHTML=""; return; }
   st.emitir.forEach((e,i)=>{
     const d=document.createElement("div"); d.className="lp";
     d.innerHTML=`<div class="lp-top"><span>Nota fiscal ${st.emitir.length>1?i+1:""}</span><button class="lp-x" type="button">remover ✕</button></div>
@@ -556,7 +544,7 @@ function desenharEmitir(){
     iv.addEventListener("input",()=>{ e.valor=parseBRL(iv.value); iv.value=e.valor?fmtBRL(e.valor):""; totalEmitir(); });
     const nv=d.querySelector('[data-f="nome"]'); nv.value=e.nome; nv.oninput=()=>{ e.nome=nv.value; };
     const cv=d.querySelector('[data-f="cpf"]'); cv.value=e.cpf;
-    cv.addEventListener("input",()=>{ e.cpf=fmtCPF(cv.value); cv.value=e.cpf; cv.style.borderColor = e.cpf.replace(/\D/g,"").length===11 && !cpfOk(e.cpf) ? "var(--err)" : ""; });
+    cv.addEventListener("input",()=>{ e.cpfMexido=true; e.cpf=fmtCPF(cv.value); cv.value=e.cpf; cv.style.borderColor = e.cpf.replace(/\D/g,"").length===11 && !cpfOk(e.cpf) ? "var(--err)" : ""; });
   });
   totalEmitir();
 }
@@ -573,6 +561,64 @@ function faltasEmitir(){
     if(!cpfOk(e.cpf)) f.push(`CPF válido${n}`); });
   return f;
 }
+
+// ---------- CPF do paciente ----------
+function digitos(v){ return String(v||"").replace(/\D/g,""); }
+// Amigo mostra o CPF mascarado (***.576.447-**): confere os dígitos que aparecem
+function confereAmigo(cpf){
+  const m=st.cpfParcial; if(!m) return true;
+  const masc=String(m).replace(/[^\d*]/g,""), d=digitos(cpf);
+  if(masc.length!==11 || d.length!==11) return true;
+  for(let i=0;i<11;i++) if(masc[i]!=="*" && masc[i]!==d[i]) return false;
+  return true;
+}
+function cpfHint(){
+  const v=$("cpf").value, d=digitos(v), h=$("cpf-hint");
+  let txt, ruim=false;
+  if(!nomeAtual()) txt="Selecione o paciente para puxar o CPF do cadastro.";
+  else if(d.length<11) txt = st.cpfParcial ? `Digite o CPF completo. No Amigo aparece ${st.cpfParcial}.` : "Digite o CPF completo do paciente.";
+  else if(!cpfOk(v)){ txt="CPF inválido. Confira os números."; ruim=true; }
+  else if(!confereAmigo(v)){ txt=`Não confere com o CPF do Amigo (${st.cpfParcial}). Confira os números.`; ruim=true; }
+  else txt = st.cpfDoBanco && d===st.cpfDoBanco ? "CPF puxado do cadastro ✓" : "CPF ok ✓";
+  h.textContent=txt; h.className = ruim ? "warn" : "hint";
+  $("cpf").style.borderColor = ruim ? "var(--err)" : "";
+}
+function cpfValidoPaciente(){ return cpfOk($("cpf").value) && confereAmigo($("cpf").value); }
+async function carregarCPF(){
+  st.cpfParcial=null; st.cpfDoBanco=null; $("cpf").value=""; cpfHint();
+  const pid=st.paciente?.patient_id; if(!pid) return;
+  $("cpf-hint").textContent="Buscando CPF no cadastro…";
+  try{
+    const r=await api("paciente",{},`&amigo_id=${pid}`);
+    if(st.paciente?.patient_id!==pid) return;
+    st.cpfParcial=r.cpf_parcial||null;
+    if(r.cpf && !$("cpf").value){ st.cpfDoBanco=digitos(r.cpf); $("cpf").value=fmtCPF(r.cpf); }
+    st.tomador={ nome:r.nome||nomeAtual(), cpf:r.cpf||"" };
+  }catch{}
+  cpfHint();
+}
+
+// ---------- seções: paciente primeiro, pendências em destaque ----------
+function limparAlerta(card){ if(!card) return; card.classList.remove("alerta","treme"); card.querySelector(":scope > .falta")?.remove(); }
+function marcarCard(card, itens){
+  limparAlerta(card); card.classList.add("alerta");
+  const d=document.createElement("div"); d.className="falta"; d.textContent=itens;
+  card.querySelector("h2").after(d);
+  void card.offsetWidth; card.classList.add("treme");
+}
+function irPara(card){ card.scrollIntoView({behavior:"smooth",block:"start"}); }
+function pedirPaciente(){
+  const c=$("card-pac"); marcarCard(c,"Selecione o paciente da lista antes de preencher o resto."); irPara(c);
+}
+let tPedir=null;
+function guardaPaciente(e){
+  if(nomeAtual()) return;
+  e.preventDefault(); e.stopPropagation();
+  if(e.type==="focusin"){ e.target.blur?.(); clearTimeout(tPedir); tPedir=setTimeout(pedirPaciente,400); return; }
+  if(e.type==="click"){ clearTimeout(tPedir); pedirPaciente(); }
+}
+// tira o aviso da seção depois que a pessoa mexe nela (depois do clique, para a tela não pular no meio do toque)
+function soltarAviso(e){ const c=e.currentTarget; if(nomeAtual() && c.classList.contains("alerta")) setTimeout(()=>limparAlerta(c),250); }
 
 // ---------- resumo e validação ----------
 function nomeAtual(){ return st.paciente ? st.paciente.nome : $("nome").value.trim(); }
@@ -594,28 +640,30 @@ function atualizar(){
 }
 function precisaRecibo(){ return !st.japago && st.linhas.some(l=>l.valor>0 && !l.metodo.startsWith("dinheiro")); }
 function coletar(){
-  const faltas=[];
-  const nome=nomeAtual(); if(!nome) faltas.push("paciente");
-  if(!$("data").value || !$("hora").value) faltas.push("data do atendimento");
-  if(!st.forma) faltas.push("método de pagamento");
+  const faltas=[]; const secao={};
+  const F=(card,t)=>{ faltas.push(t); (secao[card]=secao[card]||[]).push(t); };
+  const nome=nomeAtual(); if(!nome) F("card-pac","paciente");
+  if(!$("data").value || !$("hora").value) F("card-pac","data do atendimento");
+  if(!cpfOk($("cpf").value)) F("card-cpf","CPF válido do paciente");
+  else if(!confereAmigo($("cpf").value)) F("card-cpf","CPF que confira com o Amigo");
+  if(!st.forma) F("card-pag","método de pagamento");
   const valor=parseBRL($("valor").value);
   if(!st.japago){
-    st.linhas.forEach(l=>{ if(!l.valor) faltas.push(`valor de ${NOME_MET[l.metodo]}`);
-      if(l.metodo==="dinheiro_estrangeiro" && !l.valor_moeda) faltas.push(`valor em ${SIMB[l.moeda]}`); });
+    st.linhas.forEach(l=>{ if(!l.valor) F("card-pag",`valor de ${NOME_MET[l.metodo]}`);
+      if(l.metodo==="dinheiro_estrangeiro" && !l.valor_moeda) F("card-pag",`valor em ${SIMB[l.moeda]}`); });
   }
-  if(!st.procs.size) faltas.push("procedimento");
-  if(st.prox===null) faltas.push("se agendou próxima consulta");
-  if(st.prox && !$("prox-data").value) faltas.push("data da próxima consulta");
-  if(st.antiga===null) faltas.push("se é paciente antiga");
-  if(st.antiga===false && !st.origem) faltas.push("como conheceu");
-  if(!st.nf) faltas.push("nota fiscal");
-  if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) faltas.push("pelo menos uma nota fiscal");
-    if(p.consultas_qtd>0 && !p.consulta_valor) faltas.push("valor da nota de consulta"); }
-  if(!st.arquivo && precisaRecibo()) faltas.push("foto do recibo");
-  st.usados.forEach(u=>{ const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{};
-    if(!(u.quantidade>0)) faltas.push(`quantidade de ${p.nome}`); });
-  faltas.push(...faltasEmitir());
-  if(faltas.length) return { faltas };
+  if(!st.procs.size) F("card-proc","procedimento");
+  if(st.prox===null) F("card-prox","se agendou próxima consulta");
+  if(st.prox && !$("prox-data").value) F("card-prox","data da próxima consulta");
+  if(st.antiga===null) F("card-antiga","se é paciente antiga");
+  if(st.antiga===false && !st.origem) F("card-antiga","como conheceu");
+  if(!st.nf) F("card-nf","nota fiscal");
+  if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) F("card-nf","pelo menos uma nota fiscal");
+    if(p.consultas_qtd>0 && !p.consulta_valor) F("card-nf","valor da nota de consulta"); }
+  if(!st.arquivo && precisaRecibo()) F("card-recibo","foto do recibo");
+  if(st.nf==="com" && st.emitirSN===null) F("card-emitir","se vai emitir a NF agora (Sim ou Não)");
+  faltasEmitir().forEach(t=>F("card-emitir",t));
+  if(faltas.length) return { faltas, secao };
   return { dados:{
     id:st.id, data_atendimento:`${$("data").value}T${$("hora").value}`, paciente_nome:nome,
     amigo_patient_id: st.paciente?.patient_id ?? null, amigo_attendance_id: st.paciente?.attendance_id ?? null,
@@ -623,9 +671,10 @@ function coletar(){
     parcelas: st.forma==="credito_parcelado" ? st.linhas[0].parcelas : null,
     agendou_proxima:st.prox, proxima_consulta: st.prox ? ($("prox-data").value + ($("prox-hora").value?`T${$("prox-hora").value}`:"")) : null,
     procedimentos:[...st.procs], obs_procedimento:$("obs").value.trim()||null,
-    produtos_usados: st.usados.map(u=>{ const p=LISTA_PRODS.find(x=>x.id===u.produto_id)||{}; return { produto_id:u.produto_id, nome:p.nome, unidade:p.unidade, quantidade:u.quantidade, lote:String(u.lote||"").trim()||null }; }),
+    produtos_usados: [],
     paciente_antiga:st.antiga, como_conheceu: st.antiga ? null : st.origem,
     nf_tipo: st.nf, nf_plano: st.nf==="com" ? planoNF() : null,
+    paciente_cpf: digitos($("cpf").value),
     nf_emitir: st.emitir ? st.emitir.map(e=>({ tipo:e.tipo, valor:e.valor, recibo:e.recibo, nome:e.nome.trim(), cpf:e.cpf.replace(/\D/g,"") })) : null,
   }};
 }
@@ -635,7 +684,13 @@ function erro(msg){ const b=$("form-err"); b.textContent=msg; b.style.display="b
 async function salvar(){
   $("form-err").style.display="none";
   const c=coletar();
-  if(c.faltas){ erro("Falta preencher: "+c.faltas.join(", ")+"."); return; }
+  document.querySelectorAll("#tela-form .card").forEach(limparAlerta);
+  if(c.faltas){
+    const ordem=[...document.querySelectorAll("#tela-form .card")].filter(x=>c.secao[x.id]);
+    ordem.forEach(x=>marcarCard(x,"Falta: "+c.secao[x.id].join(", ")+"."));
+    if(ordem.length) irPara(ordem[0]);
+    return;
+  }
   const btn=$("btn-salvar"); btn.disabled=true; btn.textContent="Salvando…";
   try{
     const fd=new FormData(); fd.append("dados",JSON.stringify(c.dados)); if(st.arquivo) fd.append("recibo",st.arquivo,st.arquivo.name||"recibo.jpg");
@@ -645,7 +700,6 @@ async function salvar(){
     const pl = r.repetido ? "já estava salvo" : r.planilha?.status==="ok" ? `<b>lançado</b> na linha ${r.planilha.linha}` :
       r.planilha?.status==="duplicado" ? "já estava na planilha hoje, não lancei de novo" : `<span style="color:var(--err)">não entrou (${esc(r.planilha?.erro||"erro")}). Avise o André.</span>`;
     $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li><li>Prontuário: na fila do fechamento do dia</li>`;
-    if(c.dados.produtos_usados.length) $("ok-lista").innerHTML += `<li>Estoque: baixa de ${c.dados.produtos_usados.map(u=>esc(u.nome)).join(", ")}</li>`;
     if(r.notas?.length) $("ok-lista").innerHTML += `<li>Notas fiscais: ${r.notas.length} na fila${r.abas_notas?.status==="erro"?` <span style="color:var(--err)">(aba de notas não atualizou, avise o André)</span>`:""}</li>`;
     if(r.emissao) $("ok-lista").innerHTML += r.emissao.ok
       ? `<li>Emissão: <b>começou</b> (${r.emissao.notas?.length||1} nota${(r.emissao.notas?.length||1)>1?"s":""}). NF${r.emissao.tem_recibo?", recibo":""} e WhatsApp saem sozinhos em alguns minutos</li>`
@@ -659,14 +713,15 @@ async function salvar(){
 
 function novo(){
   st=estadoInicial();
-  ["nome","valor","obs","prox-data","prox-hora","novo-proc","nf-cval","nf-cdata","nf-ult","nf-ival","nf-idata"].forEach(i=>$(i).value="");
+  ["cpf","nome","valor","obs","prox-data","prox-hora","novo-proc","nf-cval","nf-cdata","nf-ult","nf-ival","nf-idata"].forEach(i=>$(i).value="");
   $("nf-qtd").value="1"; $("nf-dias").value="30"; desenharEmitir();
   ["cam","arq"].forEach(i=>$(i).value="");
   $("prev").style.display="none"; $("prev").innerHTML="";
   document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
   ["box-prox","box-origem","box-novo","box-avulso","box-nf"].forEach(i=>$(i).classList.add("hide"));
   $("hint-japago").style.display="none"; $("form-err").style.display="none";
-  $("linhas-pag").innerHTML=""; $("linhas-prod").innerHTML=""; $("valor").readOnly=true; $("lbl-valor").textContent="Total pago";
+  document.querySelectorAll("#tela-form .card").forEach(limparAlerta); mostrarEmitir(); cpfHint();
+  $("linhas-pag").innerHTML=""; $("valor").readOnly=true; $("lbl-valor").textContent="Total pago";
   $("data").value=hojeISO(); setHora($("hora"), agoraLocal().slice(11,16)); $("hoje").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
   montarProcs(); montarProds(); atualizar(); tela("form"); carregarAgenda();
 }
@@ -686,7 +741,16 @@ function iniciar(){ novo(); carregarListas(); }
 // eventos fixos
 horas15($("hora"), false); horas15($("prox-hora"), true);
 mascara($("valor"));
-$("nome").addEventListener("input",atualizar);
+$("nome").addEventListener("input",()=>{ if(nomeAtual()) limparAlerta($("card-pac")); cpfHint(); atualizar(); });
+$("cpf").addEventListener("input",()=>{ $("cpf").value=fmtCPF($("cpf").value); if(cpfValidoPaciente()) limparAlerta($("card-cpf")); cpfHint();
+  if(st.tomador) st.tomador.cpf=$("cpf").value; if(st.emitir) st.emitir.forEach(e=>{ if(!e.cpfMexido) e.cpf=$("cpf").value; }); if(st.emitir) desenharEmitir(); });
+document.querySelectorAll("#tela-form .card:not(#card-pac)").forEach(c=>{
+  ["click","focusin"].forEach(ev=>c.addEventListener(ev,guardaPaciente,true));
+  ["click","input","change"].forEach(ev=>c.addEventListener(ev,soltarAviso));
+});
+// sem zoom (iOS ignora user-scalable)
+["gesturestart","gesturechange"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+let ultToque=0; document.addEventListener("touchend",e=>{ const t=Date.now(); if(t-ultToque<300 && !e.target.closest("input,textarea,select")) e.preventDefault(); ultToque=t; },{passive:false});
 $("cam").onchange=(e)=>escolherArquivo(e.target.files[0]);
 $("arq").onchange=(e)=>escolherArquivo(e.target.files[0]);
 $("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });

@@ -217,7 +217,9 @@ async function avisar(texto: string) {
 // ---------- Rota ----------
 Deno.serve(async (req) => {
   if ((req.headers.get("x-admin-key") ?? "") !== (await segredo("ADMIN_KEY"))) return json({ erro: "não autorizado" }, 401);
-  const { ids = [], falha = null, teste = false } = await req.json().catch(() => ({}));
+  const { ids = [], falha = null, teste = false, alerta = null } = await req.json().catch(() => ({}));
+  // Aviso avulso para a equipe (ex.: notas pendentes sem CPF, rotina nf-sem-cpf do banco)
+  if (alerta) return json({ ok: true, aviso: await avisar(String(alerta)) });
   // teste = true: não envia nem escreve nada, só mostra a mensagem e o que seria feito (aceita notas fora da rotina automática)
   const { data: rows, error } = await sb.rpc("nf_para_entrega", { p_ids: ids });
   if (error) return json({ erro: error.message }, 500);

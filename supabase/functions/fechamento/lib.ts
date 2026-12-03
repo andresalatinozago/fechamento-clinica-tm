@@ -88,6 +88,7 @@ export interface Fechamento {
   nf_tipo?: string | null;        // chave de NF_TIPOS
   nf_plano?: PlanoNF | null;      // quando nf_tipo = "com"
   produtos_usados?: ProdutoUsado[]; // baixa no estoque (injetáveis)
+  paciente_cpf?: string | null;    // só dígitos; obrigatório no app desde 02/12/2026
 }
 
 export interface ProdutoUsado { produto_id: number; nome?: string; unidade?: string; quantidade: number; lote?: string | null }
@@ -344,7 +345,7 @@ export function filtrarAgenda(itens: any[]) {
 
 export interface Colunas {
   data: number; nome: number; valor: number; procs: number[]; origem: number; obs: number;
-  forma?: number; parcelas?: number; proxima?: number; recibo?: number; nf?: number;
+  forma?: number; parcelas?: number; proxima?: number; recibo?: number; nf?: number; cpf?: number;
 }
 
 export function mapearColunas(cabecalho: string[]): Colunas {
@@ -365,6 +366,7 @@ export function mapearColunas(cabecalho: string[]): Colunas {
   opt("proxima", (s) => s.startsWith("proxima consulta"));
   opt("recibo", (s) => s.startsWith("recibo"));
   opt("nf", (s) => s.startsWith("notas fiscais") || s === "nota fiscal" || s === "nf");
+  opt("cpf", (s) => s === "cpf");
   const faltando = (["data", "nome", "valor", "origem", "obs"] as const).filter((k) => (c as any)[k] < 0);
   if (!procs.length) faltando.push("procedimento" as any);
   if (faltando.length) throw new Error(`Colunas não encontradas no cabeçalho: ${faltando.join(", ")}`);
@@ -404,6 +406,8 @@ export function celulasLinha(
   cel.push({ col: c.data, valor: serialData(f.data_atendimento) });
   cel.push({ col: c.nome, valor: titleCaseNome(f.paciente_nome) });
   cel.push({ col: c.valor, valor: Math.round(f.valor_pago * 100) / 100 });
+  const cpf = String(f.paciente_cpf ?? "").replace(/\D/g, "");
+  if (c.cpf !== undefined && cpf.length === 11) cel.push({ col: c.cpf, valor: cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") });
 
   const procs = f.procedimentos.map((p) => rotulos[p] ?? p.toLowerCase());
   const extras = procs.slice(c.procs.length);

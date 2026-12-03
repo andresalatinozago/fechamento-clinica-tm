@@ -13,7 +13,7 @@ import {
   abaDoMes, limparProdutos, MESES, blocosNotas, exigeRecibo, celulasLinha, celulasNotas, gerarNotas, NotaPlanejada, colLetra, dataBR, Fechamento, filtrarAgenda, jaLancado, mapearColunas,
   nomeArquivoRecibo, ORIGENS, primeiraLinhaLivre, resumoProntuario, serialData, titleCaseNome, validar,
 } from "./lib.ts";
-import { NotaEmitir, validarEmitir } from "./emitir.ts";
+import { cpfValido, NotaEmitir, validarEmitir } from "./emitir.ts";
 
 const PLANILHA_ID = "18ivp69UGYTkfjNyIyj-TSve2z7_huZavLmm73qQyxfo";
 const AMIGO_BASE = "https://amigobot-api.amigoapp.com.br";
@@ -183,7 +183,17 @@ async function rotaPaciente(url: URL) {
   const id = Number(url.searchParams.get("amigo_id"));
   if (!id) return json({});
   const { data } = await sb.rpc("paciente_para_app", { p_amigo_id: id });
-  return json(data ?? {});
+  const out: Record<string, unknown> = { ...(data ?? {}) };
+  // Amigo só devolve o CPF mascarado (***.576.447-**): serve para conferir o que a recepção digita
+  if (!out.cpf_parcial) {
+    try {
+      const r = await amigo(`patients/${id}`);
+      const p = r?.data ?? r;
+      if (p?.cpf) out.cpf_parcial = p.cpf;
+      if (!out.nome && p?.name) out.nome = p.name;
+    } catch { /* sem conferência, segue */ }
+  }
+  return json(out);
 }
 
 async function rotaListas() {
@@ -224,6 +234,8 @@ async function rotaSalvar(req: Request) {
   if (exigeRecibo(f) && !temArquivo) erros.push("Foto do recibo");
   const emitir = (f.nf_emitir ?? []).filter(Boolean);
   erros.push(...validarEmitir(emitir));
+  f.paciente_cpf = String(f.paciente_cpf ?? "").replace(/\D/g, "") || null;
+  if (f.paciente_cpf && !cpfValido(f.paciente_cpf)) erros.push("CPF do paciente");
   if (emitir.length && f.data_atendimento.slice(0, 10) !== new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)) erros.push("Emitir NF agora só para atendimento de hoje");
   if (erros.length) return json({ erro: "Falta preencher: " + erros.join(", ") }, 400);
 
@@ -265,8 +277,11 @@ async function rotaSalvar(req: Request) {
     nf_tipo: f.nf_tipo ?? null,
     nf_plano: f.nf_tipo === "com" ? f.nf_plano : null,
     nf_notas: notas.length ? notas : null,
+    paciente_cpf: f.paciente_cpf,
   }).select("recibo_token").single();
   if (error) return json({ erro: `Não salvou: ${error.message}` }, 500);
+  // CPF digitado vai para o cadastro do paciente e para as notas desse fechamento que ainda não têm CPF
+  if (f.paciente_cpf) await sb.rpc("paciente_gravar_cpf", { p_fechamento: f.id, p_cpf: f.paciente_cpf });
 
   const link = caminho ? `${Deno.env.get("SUPABASE_URL")}/functions/v1/fechamento?acao=recibo&t=${ins.recibo_token}` : null;
   let planilha: { aba: string; linha: number | null; status: string; erro?: string };
