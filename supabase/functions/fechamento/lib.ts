@@ -1,3 +1,4 @@
+import { cpfValido } from "./emitir.ts";
 // Lógica pura (sem Deno/Supabase), testável em Node.
 
 export const MESES = [
@@ -113,10 +114,16 @@ export interface PlanoNF {
   consulta_ultima_valor?: number | null; // se a última for diferente (ex.: 9×700 + 600)
   imposto_valor: number;          // 0 = sem nota de imposto
   imposto_data?: string;          // padrão: dia do atendimento
+  // Pagamento conjunto: as mesmas notas de consulta saem também no nome de cada pessoa daqui (ex.: marido)
+  outros?: { nome: string; cpf: string }[] | null;
 }
 export interface NotaPlanejada {
   tipo: "consulta" | "imposto"; valor: number; data: string; parcela: string | null; obs: string;
+  nome?: string | null; cpf?: string | null; // nota no nome de outra pessoa (null = paciente)
 }
+export const outrosDoPlano = (p: PlanoNF | null | undefined) =>
+  (p?.outros ?? []).map((o) => ({ nome: titleCaseNome(String(o?.nome ?? "")), cpf: String(o?.cpf ?? "").replace(/\D/g, "") }))
+    .filter((o) => o.nome || o.cpf);
 
 const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const isoUTC = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -146,6 +153,11 @@ export function gerarNotas(p: PlanoNF, dataAtendimento: string): NotaPlanejada[]
     if (u.movida) obs = `${passo} dias caiu em ${ddmm(original)} (${DIAS_SEMANA[u.dow]}), passou para ${ddmm(u.data)}`;
     notas.push({ tipo: "consulta", valor: r2(valor), data: u.data, parcela: n > 1 ? `${k + 1}/${n}` : null, obs });
   }
+  // Mesmas consultas (mesmas datas e valores) no nome de cada outra pessoa do pagamento
+  const cons = [...notas];
+  for (const o of outrosDoPlano(p)) {
+    for (const c of cons) notas.push({ ...c, nome: o.nome, cpf: o.cpf, obs: `${c.obs} · no nome de ${o.nome}` });
+  }
   if (p.imposto_valor > 0) {
     const u = diaUtil((p.imposto_data || dia).slice(0, 10));
     notas.push({ tipo: "imposto", valor: r2(p.imposto_valor), data: u.data, parcela: null, obs: "imposto (procedimento)" });
@@ -161,7 +173,7 @@ export function textoNF(f: Fechamento, notas: NotaPlanejada[] | null): string {
   if (!notas?.length) return "";
   const dia = f.data_atendimento.slice(0, 10);
   const partes: string[] = [];
-  const cons = notas.filter((x) => x.tipo === "consulta");
+  const cons = notas.filter((x) => x.tipo === "consulta" && !x.nome);
   const p = f.nf_plano!;
   if (cons.length === 1) partes.push(`consulta ${brl(cons[0].valor)}${cons[0].data !== dia ? ` em ${ddmm(cons[0].data)}` : ""}`);
   if (cons.length > 1) {
@@ -172,6 +184,8 @@ export function textoNF(f: Fechamento, notas: NotaPlanejada[] | null): string {
     t += cons[0].data !== dia ? `, a 1ª em ${ddmm(cons[0].data)}` : "";
     partes.push(t);
   }
+  const outros = outrosDoPlano(p);
+  if (outros.length && cons.length) partes[partes.length - 1] += ` (as mesmas também no nome de ${outros.map((o) => o.nome).join(" e ")})`;
   const imp = notas.find((x) => x.tipo === "imposto");
   if (imp) partes.push(`imposto ${brl(imp.valor)}${imp.data !== dia ? ` em ${ddmm(imp.data)}` : ""}`);
   let txt = `pendente: ${partes.join(" + ")}`;
@@ -218,13 +232,13 @@ export function celulasNotas(
     if (!b) throw new Error(`Bloco de ${MESES[mes]} não encontrado`);
     let linha = ocupadas.get(b.nome) ?? primeiraLinhaLivre(dados, b.nome, 3);
     ocupadas.set(b.nome, linha + 1);
-    out.push({ linha, col: b.nome, valor: titleCaseNome(nome) });
+    out.push({ linha, col: b.nome, valor: titleCaseNome(n.nome || nome) });
     // Textos no formato da planilha (pt-BR): o Sheets converte em data e moeda mesmo em linha sem formatação
     if (b.emitir !== undefined) out.push({ linha, col: b.emitir, valor: dataBR(n.data, false) });
     if (b.total !== undefined) out.push({ linha, col: b.total, valor: brl(valorTotal) });
     if (b.parcela !== undefined && n.parcela) out.push({ linha, col: b.parcela, valor: `'${n.parcela}` });
     if (b.valor !== undefined) out.push({ linha, col: b.valor, valor: brl(n.valor) });
-    if (b.obs !== undefined) out.push({ linha, col: b.obs, valor: n.obs });
+    if (b.obs !== undefined) out.push({ linha, col: b.obs, valor: n.nome ? `${n.obs}, pago por ${titleCaseNome(nome)}` : n.obs });
   }
   return out;
 }
@@ -301,6 +315,13 @@ export function validar(f: Fechamento): string[] {
       if (p.consultas_qtd > 0 && !(p.consulta_valor > 0)) erros.push("Valor da nota de consulta");
       if (!(p.imposto_valor >= 0)) erros.push("Valor da nota de imposto");
       if (!(p.consultas_qtd > 0) && !(p.imposto_valor > 0)) erros.push("Pelo menos uma nota");
+      const outros = outrosDoPlano(p);
+      if (outros.length && !(p.consultas_qtd > 0)) erros.push("Notas de consulta para as outras pessoas");
+      outros.forEach((o, i) => {
+        const q = outros.length > 1 ? ` (pessoa ${i + 2})` : "";
+        if (!o.nome.trim()) erros.push(`Nome completo da outra pessoa${q}`);
+        if (!cpfValido(o.cpf)) erros.push(`CPF da outra pessoa${q}`);
+      });
     }
   }
   if (!f.paciente_antiga && !(f.como_conheceu && f.como_conheceu in ORIGENS)) erros.push("Como conheceu");

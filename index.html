@@ -193,6 +193,9 @@
         <div><label class="lbl">Repetir a cada (dias)</label><input id="nf-dias" inputmode="numeric" value="30"></div>
       </div>
       <div id="nf-ult-box"><label class="lbl">Valor da última consulta</label><input id="nf-ult" inputmode="numeric"></div>
+      <div id="nf-outros"></div>
+      <button class="link" type="button" onclick="addOutro()">+ Notas também no nome de outra pessoa</button>
+      <div class="hint" style="margin-top:0">Pagamento conjunto (ex.: marido): a outra pessoa recebe as mesmas notas de consulta, nas mesmas datas. Tudo é enviado no WhatsApp de quem pagou.</div>
       <div class="sec-t">Nota de imposto (procedimento)</div>
       <div class="row2">
         <div><label class="lbl">Valor</label><input id="nf-ival" inputmode="numeric"></div>
@@ -261,7 +264,7 @@ const $ = (id) => document.getElementById(id);
 let st;
 
 function estadoInicial(){
-  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], usados:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null, emitirSN:null, cpfParcial:null };
+  return { id: uuid(), paciente:null, forma:null, procs:new Set(), prox:null, antiga:null, origem:null, nf:null, japago:false, linhas:[], usados:[], nfTocado:false, ivalTocado:false, arquivo:null, emitir:null, emitirSN:null, cpfParcial:null, outros:[] };
 }
 function uuid(){ return crypto.randomUUID ? crypto.randomUUID() :
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=="x"?r:(r&3|8)).toString(16)}); }
@@ -449,11 +452,14 @@ function planoNF(){
   const qtd=Math.min(60,inteiro("nf-qtd",0));
   return { consultas_qtd:qtd, consulta_valor:parseBRL($("nf-cval").value), consulta_primeira:$("nf-cdata").value||$("data").value,
     consulta_dias:Math.max(1,inteiro("nf-dias",30)), consulta_ultima_valor: qtd>1 && $("nf-ult").value ? parseBRL($("nf-ult").value) : null,
-    imposto_valor:parseBRL($("nf-ival").value), imposto_data:$("nf-idata").value||$("data").value };
+    imposto_valor:parseBRL($("nf-ival").value), imposto_data:$("nf-idata").value||$("data").value,
+    outros:(st.outros||[]).map(o=>({nome:o.nome.trim(),cpf:o.cpf.replace(/\D/g,"")})) };
 }
 function notasDoPlano(p){
   const out=[]; for(let k=0;k<p.consultas_qtd;k++){ const v=(k===p.consultas_qtd-1&&p.consultas_qtd>1&&p.consulta_ultima_valor!=null)?p.consulta_ultima_valor:p.consulta_valor;
     out.push({tipo:"consulta",valor:v,data:diaUtil(isoMais(p.consulta_primeira,k*p.consulta_dias)),parcela:p.consultas_qtd>1?`${k+1}/${p.consultas_qtd}`:""}); }
+  const cons=[...out];
+  (p.outros||[]).forEach(o=>cons.forEach(c=>out.push({...c,nome:o.nome,cpf:o.cpf})));
   if(p.imposto_valor>0) out.push({tipo:"imposto",valor:p.imposto_valor,data:diaUtil(p.imposto_data),parcela:""});
   return out;
 }
@@ -469,20 +475,37 @@ function atualizarNF(){
   const qtd=inteiro("nf-qtd",0);
   $("nf-rep").classList.toggle("hide",qtd<2); $("nf-ult-box").classList.toggle("hide",qtd<2);
   if(qtd<2) $("nf-ult").value="";
-  if(!st.ivalTocado){ const cons=qtd*parseBRL($("nf-cval").value); const resto=Math.max(0,Math.round((total-cons)*100)/100); $("nf-ival").value=resto?fmtBRL(resto):""; }
+  if(!st.ivalTocado){ const cons=qtd*parseBRL($("nf-cval").value)*(1+(st.outros||[]).length); const resto=Math.max(0,Math.round((total-cons)*100)/100); $("nf-ival").value=resto?fmtBRL(resto):""; }
   const notas=notasDoPlano(planoNF());
   const soma=notas.reduce((a,n)=>a+n.valor,0); const dif=Math.round((total-soma)*100)/100;
-  let h=notas.map(n=>`<div class="nfl"><span>${n.tipo==="consulta"?"Consulta":"Imposto"} ${n.parcela}</span><span class="t">${ddmm(n.data)} · ${fmtBRL(n.valor)}</span></div>`).join("");
+  let h=notas.map(n=>`<div class="nfl"><span>${n.tipo==="consulta"?"Consulta":"Imposto"} ${n.parcela}${n.nome?` · ${esc(n.nome.split(" ")[0]||"outra pessoa")}`:""}</span><span class="t">${ddmm(n.data)} · ${fmtBRL(n.valor)}</span></div>`).join("");
   if(!notas.length) h='<div class="hint" style="margin:0">Nenhuma nota. Coloque pelo menos uma consulta ou o valor do imposto.</div>';
   h+= Math.abs(dif)<.01 ? `<div class="hint">Soma ${fmtBRL(soma)} confere com o valor pago ✓</div>`
      : `<div class="warn">Soma ${fmtBRL(soma)} · ${dif>0?"faltam":"sobram"} ${fmtBRL(Math.abs(dif))} em relação ao valor pago</div>`+
        (qtd>=1 ? `<button class="link" onclick="ajustarUltima()">Ajustar na última consulta</button>`:"");
   $("nf-prev").innerHTML=h;
 }
+function addOutro(){ (st.outros=st.outros||[]).push({k:++seqEmit,nome:"",cpf:""}); desenharOutros(); atualizarNF(); }
+function remOutro(k){ st.outros=st.outros.filter(o=>o.k!==k); desenharOutros(); atualizarNF(); }
+function desenharOutros(){
+  const box=$("nf-outros"); box.innerHTML="";
+  (st.outros||[]).forEach((o,i)=>{
+    const d=document.createElement("div"); d.className="lp";
+    d.innerHTML=`<div class="lp-top"><span>Notas também no nome de${st.outros.length>1?` (${i+1})`:""}</span><button class="lp-x" type="button">remover ✕</button></div>
+      <label class="lbl">Nome completo</label><input data-f="nome" autocomplete="off">
+      <label class="lbl">CPF</label><input data-f="cpf" inputmode="numeric" placeholder="000.000.000-00">`;
+    box.appendChild(d);
+    d.querySelector(".lp-x").onclick=()=>remOutro(o.k);
+    const nv=d.querySelector('[data-f="nome"]'); nv.value=o.nome; nv.oninput=()=>{ o.nome=nv.value; atualizarNF(); };
+    const cv=d.querySelector('[data-f="cpf"]'); cv.value=o.cpf;
+    cv.addEventListener("input",()=>{ o.cpf=fmtCPF(cv.value); cv.value=o.cpf; cv.style.borderColor = o.cpf.replace(/\D/g,"").length===11 && !cpfOk(o.cpf) ? "var(--err)" : ""; });
+  });
+}
 function ajustarUltima(){
   const p=planoNF(); const notas=notasDoPlano(p); const total=parseBRL($("valor").value);
-  const soma=notas.reduce((a,n)=>a+n.valor,0); const ult=notas.filter(n=>n.tipo==="consulta").pop(); if(!ult) return;
-  const novo=Math.round((ult.valor+total-soma)*100)/100; if(novo<=0) return;
+  const soma=notas.reduce((a,n)=>a+n.valor,0); const ult=notas.filter(n=>n.tipo==="consulta"&&!n.nome).pop(); if(!ult) return;
+  const pessoas=1+(p.outros||[]).length;
+  const novo=Math.round((ult.valor+(total-soma)/pessoas)*100)/100; if(novo<=0) return;
   if(p.consultas_qtd===1) $("nf-cval").value=fmtBRL(novo); else $("nf-ult").value=fmtBRL(novo);
   atualizarNF();
 }
@@ -513,7 +536,7 @@ async function escolherEmitir(sim){
   // começa com as notas de hoje do controle, se houver
   const dia=$("data").value;
   const hoje = st.nf==="com" ? notasDoPlano(planoNF()).filter(n=>n.data<=dia) : [];
-  (hoje.length?hoje:[{tipo:"consulta",valor:0}]).forEach(n=>st.emitir.push({k:++seqEmit,tipo:n.tipo,valor:n.valor||0,recibo:n.tipo==="consulta",nome:t.nome,cpf:fmtCPF(t.cpf)}));
+  (hoje.length?hoje:[{tipo:"consulta",valor:0}]).forEach(n=>st.emitir.push({k:++seqEmit,tipo:n.tipo,valor:n.valor||0,recibo:n.tipo==="consulta",nome:n.nome||t.nome,cpf:fmtCPF(n.nome?n.cpf:t.cpf),cpfMexido:!!n.nome}));
   desenharEmitir();
 }
 async function addEmitir(){ const t=await dadosTomador(); (st.emitir=st.emitir||[]).push({k:++seqEmit,tipo:"consulta",valor:0,recibo:true,nome:t.nome,cpf:fmtCPF(t.cpf)}); desenharEmitir(); }
@@ -658,7 +681,7 @@ function coletar(){
   if(st.antiga===null) F("card-antiga","se é paciente antiga");
   if(st.antiga===false && !st.origem) F("card-antiga","como conheceu");
   if(!st.nf) F("card-nf","nota fiscal");
-  if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) F("card-nf","pelo menos uma nota fiscal");
+  if(st.nf==="com"){ const p=planoNF(); if(!notasDoPlano(p).length) F("card-nf","pelo menos uma nota fiscal"); (p.outros||[]).forEach((o,i)=>{ const q=p.outros.length>1?` ${i+1}`:""; if(!o.nome) F("card-nf",`nome da outra pessoa${q}`); if(!cpfOk(o.cpf)) F("card-nf",`CPF da outra pessoa${q}`); }); if((p.outros||[]).length && !(p.consultas_qtd>0)) F("card-nf","notas de consulta para a outra pessoa");
     if(p.consultas_qtd>0 && !p.consulta_valor) F("card-nf","valor da nota de consulta"); }
   if(!st.arquivo && precisaRecibo()) F("card-recibo","foto do recibo");
   if(st.nf==="com" && st.emitirSN===null) F("card-emitir","se vai emitir a NF agora (Sim ou Não)");
@@ -714,7 +737,7 @@ async function salvar(){
 function novo(){
   st=estadoInicial();
   ["cpf","nome","valor","obs","prox-data","prox-hora","novo-proc","nf-cval","nf-cdata","nf-ult","nf-ival","nf-idata"].forEach(i=>$(i).value="");
-  $("nf-qtd").value="1"; $("nf-dias").value="30"; desenharEmitir();
+  $("nf-qtd").value="1"; $("nf-dias").value="30"; desenharEmitir(); desenharOutros();
   ["cam","arq"].forEach(i=>$(i).value="");
   $("prev").style.display="none"; $("prev").innerHTML="";
   document.querySelectorAll(".chip.on").forEach(b=>b.classList.remove("on"));
