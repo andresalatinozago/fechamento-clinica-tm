@@ -1,5 +1,4 @@
--- Varredura automática do WhatsApp (Edge Function conferir-whatsapp): registro em ops.sync_runs e gravação.
--- Ver também a versão aplicada de sistema_conferencia (varredura_em considera ops.sync_runs fonte 'whatsapp').
+-- Registro das varreduras automáticas do WhatsApp (função conferir-whatsapp) em ops.sync_runs
 create or replace function public.conferencia_varredura_inicio()
 returns jsonb language sql volatile security definer set search_path = public, ops as $$
   with ult as (select max(iniciado_em) t from ops.sync_runs where fonte = 'whatsapp' and ok)

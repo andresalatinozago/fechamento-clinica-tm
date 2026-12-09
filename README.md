@@ -13,6 +13,7 @@ App de celular para a secretária registrar a saída de cada paciente.
 
 ## Estrutura
 - `supabase/migrations/` tabelas, bucket, view da fila, leitura de segredos do Vault
+  - Espelho exato do histórico aplicado no Supabase (`supabase_migrations.schema_migrations`): um arquivo por versão, mesmo número e nome. Migração nova entra aqui com o mesmo número usado no banco. Correções pontuais de dados de pacientes ficam fora (repo público).
 - `supabase/functions/fechamento/` Edge Function (Deno). `lib.ts` é a lógica pura (testável)
 - `index.html`, `manifest.webmanifest`, `icon.png`: app estático (GitHub Pages, raiz do repo)
 

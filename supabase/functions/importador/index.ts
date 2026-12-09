@@ -2,9 +2,11 @@
 // Carrega dados brutos (planilha + Amigo) para o schema staging. Só leitura nas fontes.
 // Auth: header x-admin-key (segredo ADMIN_KEY no Vault).
 //   GET ?acao=abas                                 lista abas da planilha
-//   GET ?acao=planilha&abas=A,B                    carrega abas inteiras (A1:AZ)
+//   GET ?acao=planilha&abas=A,B                    carrega abas inteiras (A1:DZ)
 //   GET ?acao=amigo_agenda&inicio=AAAA-MM-DD&fim=  carrega atendimentos do Amigo (janelas de 85 dias)
 //   GET ?acao=amigo_pacientes&lim=150              busca cadastro dos pacientes ainda não carregados
+//   GET ?acao=export&tabela=planilha|amigo_atend|amigo_pac|pacientes|atendimentos
+//   POST ?acao=carregar  {tabela, linhas}          grava pacientes/atendimentos/notas_fiscais/notas_prefeitura/conciliar
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -67,7 +69,8 @@ async function rotaPlanilha(url: URL) {
   const abas = (url.searchParams.get("abas") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const out: Record<string, number> = {};
   for (const aba of abas) {
-    const rng = encodeURIComponent(`'${aba}'!A1:AZ5000`);
+    // DZ: as abas de notas fiscais têm um bloco de colunas por mês e passam de 90 colunas
+    const rng = encodeURIComponent(`'${aba}'!A1:DZ5000`);
     const [u, f] = await Promise.all([
       sheetsGet(`/values/${rng}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`),
       sheetsGet(`/values/${rng}?valueRenderOption=FORMATTED_VALUE`),
@@ -145,7 +148,12 @@ async function rotaCarregar(req: Request) {
     if (error) throw new Error(`${tabela} lote ${i}: ${error.message}`);
     n += data as number;
   }
-  return json({ ok: true, tabela, gravadas: n });
+  let pendentes_resolvidas = 0;
+  if (tabela === "notas_prefeitura") {
+    const { data } = await sb.rpc("resolver_nf_pendentes");
+    pendentes_resolvidas = (data as number) ?? 0;
+  }
+  return json({ ok: true, tabela, gravadas: n, pendentes_resolvidas });
 }
 
 Deno.serve(async (req) => {

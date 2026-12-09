@@ -1,4 +1,3 @@
--- Histórico de compras do Mercado Livre (dez/2022 a nov/2026), carregado em 02/12/2026 (1.098 linhas).
 create table public.compras_ml (
   id bigint generated always as identity primary key,
   ref text unique not null,

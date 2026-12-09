@@ -1,4 +1,3 @@
--- Resumo semanal do estoque no WhatsApp da equipe (segunda 9:13 em São Paulo = 12:13 UTC)
 create or replace function public.estoque_resumo(p_enviar boolean default true)
 returns bigint
 language sql
