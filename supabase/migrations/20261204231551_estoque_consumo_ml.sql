@@ -1,6 +1,3 @@
--- Consumo estimado pelo histórico do Mercado Livre enquanto não há baixas suficientes no estoque.
--- estoque_produtos.ml_por_unidade: quantas unidades do anúncio (compras_ml.qtd * un_por_embalagem) formam 1 unidade de estoque.
--- 0 = cada embalagem comprada conta 1 unidade de estoque.
 alter table public.estoque_produtos add column if not exists ml_por_unidade numeric;
 
 update public.estoque_produtos p set ml_por_unidade = d.div from (values

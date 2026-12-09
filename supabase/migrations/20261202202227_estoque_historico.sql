@@ -1,4 +1,3 @@
--- Histórico do estoque para o sistema web: contagens, entradas e baixas/ajustes, mais recentes primeiro.
 create or replace function public.sistema_estoque_historico(p_dias int default 90)
 returns jsonb language sql stable security definer set search_path = '' as $$
   with desde as (select (now() - make_interval(days => greatest(coalesce(p_dias, 90), 1))) t),

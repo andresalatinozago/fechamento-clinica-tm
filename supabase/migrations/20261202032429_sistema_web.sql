@@ -1,19 +1,11 @@
--- Sistema web da clínica (sistema.html): agenda com desmarcados, registro de envios,
--- leituras para as telas e emissão de nota avulsa.
--- Tudo security definer, chamado só pela Edge Function "sistema" (PIN = APP_PIN).
-
--- 1. Agenda: o Amigo apaga o agendamento quando a paciente desmarca.
---    A sincronização passa a marcar como sumido o que estava no período lido e não veio.
 alter table amigo.agendamentos add column if not exists sumiu_em timestamptz;
 
 create or replace function public.amigo_marcar_sumidos(p_inicio date, p_fim date, p_ids bigint[])
 returns integer language plpgsql security definer set search_path = '' as $$
 declare n int;
 begin
-  -- voltou a aparecer: limpa a marca
   update amigo.agendamentos set sumiu_em = null, atualizado_em = now()
    where id = any(p_ids) and sumiu_em is not null;
-  -- estava no período, não veio na leitura: sumiu
   update amigo.agendamentos set sumiu_em = now(), atualizado_em = now()
    where inicio >= p_inicio and inicio < p_fim + 1 and sumiu_em is null and not (id = any(p_ids));
   get diagnostics n = row_count;
@@ -21,7 +13,6 @@ begin
 end $$;
 revoke all on function public.amigo_marcar_sumidos(date, date, bigint[]) from public, anon, authenticated;
 
--- 2. Registro de envios da régua (confirmação, lembrete, "podemos confirmar?")
 create table if not exists public.agenda_envios (
   attendance_id bigint not null,
   tipo text not null check (tipo in ('confirmacao', 'lembrete', 'podemos')),
@@ -43,7 +34,6 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- 3. Agenda de um período (inclui desmarcados)
 create or replace function public.sistema_agenda(p_inicio date, p_fim date)
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select coalesce(jsonb_agg(x order by x->>'dia', x->>'hora', x->>'nome'), '[]'::jsonb) from (
@@ -64,7 +54,6 @@ returns jsonb language sql stable security definer set search_path = 'public' as
   ) s;
 $$;
 
--- 4. Atendimentos de um período
 create or replace function public.sistema_atendimentos(p_de date, p_ate date)
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select coalesce(jsonb_agg(x order by (x->>'data') desc, (x->>'valor')::numeric desc nulls last), '[]'::jsonb) from (
@@ -80,7 +69,6 @@ returns jsonb language sql stable security definer set search_path = 'public' as
   ) s;
 $$;
 
--- 5. Pacientes: busca e ficha
 create or replace function public.sistema_pacientes(p_q text)
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select coalesce(jsonb_agg(to_jsonb(r) - 'cpf' || jsonb_build_object('tem_cpf', r.cpf is not null)), '[]'::jsonb) from (
@@ -113,7 +101,6 @@ returns jsonb language sql stable security definer set search_path = 'public' as
   );
 $$;
 
--- 6. Notas: pendentes, programadas e emitidas
 create or replace function public.sistema_notas(p_ate date)
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select jsonb_build_object(
@@ -158,7 +145,6 @@ returns jsonb language sql stable security definer set search_path = 'public' as
      or f.numero = trim(p_q) or regexp_replace(coalesce(f.cpf_tomador, ''), '\D', '', 'g') = regexp_replace(p_q, '\D', '', 'g');
 $$;
 
--- 7. Aprovar e emitir pendentes (com valor ajustado, se vier)
 create or replace function public.sistema_nf_aprovar(p_itens jsonb, p_por text)
 returns jsonb language plpgsql security definer set search_path = 'public' as $$
 declare v_it jsonb; v_ids bigint[] := '{}'; v_n int; v_req bigint; v_erro text;
@@ -181,7 +167,6 @@ begin
   return jsonb_build_object('ok', v_erro is null, 'aprovadas', v_n, 'erro', v_erro);
 end $$;
 
--- 8. Nota avulsa a partir de um atendimento (igual ao "Emitir NF agora" do app)
 create or replace function public.sistema_nf_emitir(p_atendimento bigint, p_itens jsonb, p_por text, p_chave text)
 returns jsonb language plpgsql security definer set search_path = 'public' as $$
 declare v_at record; v_it jsonb; v_k int := 0; v_id bigint; v_ids bigint[] := '{}'; v_n int; v_req bigint; v_erro text; v_cpf text;
@@ -219,7 +204,6 @@ begin
   return jsonb_build_object('ok', v_erro is null, 'notas', to_jsonb(v_ids), 'aprovadas', v_n, 'erro', v_erro);
 end $$;
 
--- Atendimentos recentes de uma paciente para escolher na emissão
 create or replace function public.sistema_atendimentos_paciente(p_id bigint)
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select jsonb_build_object(
@@ -230,7 +214,6 @@ returns jsonb language sql stable security definer set search_path = 'public' as
   );
 $$;
 
--- 9. Compras no Mercado Livre
 create or replace function public.sistema_compras_ml()
 returns jsonb language sql stable security definer set search_path = 'public' as $$
   select jsonb_build_object(
@@ -245,10 +228,3 @@ revoke all on function public.sistema_envio_marcar(bigint, text, boolean, text),
   public.sistema_notas(date), public.sistema_notas_emitidas(date, date, text), public.sistema_nf_aprovar(jsonb, text),
   public.sistema_nf_emitir(bigint, jsonb, text, text), public.sistema_atendimentos_paciente(bigint), public.sistema_compras_ml()
   from public, anon, authenticated;
-
--- Hora da última leitura do Amigo (mostrada na Agenda)
-create or replace function public.sistema_ultima_sync()
-returns timestamptz language sql stable security definer set search_path = '' as $$
-  select max(terminado_em) from ops.sync_runs where fonte = 'amigo' and ok;
-$$;
-revoke all on function public.sistema_ultima_sync() from public, anon, authenticated;

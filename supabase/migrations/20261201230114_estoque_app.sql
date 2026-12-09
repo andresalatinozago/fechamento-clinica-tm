@@ -1,8 +1,3 @@
--- App de estoque (celular): gravação atômica da entrada e da baixa manual.
-
--- p = { id, data_chegada, fornecedor, nf_numero, nf_foto_path, valor_total, bonificacao, obs,
---       itens: [{ produto_id | novo:{nome,categoria,unidade,unidade_compra,fator_compra,minimo,controla_lote},
---                 quantidade (na unidade de compra, se houver), lote, validade, valor (total do item, opcional) }] }
 create or replace function public.estoque_registrar_entrada(p jsonb)
 returns jsonb
 language plpgsql
@@ -81,7 +76,6 @@ end $$;
 revoke all on function public.estoque_registrar_entrada(jsonb) from public, anon, authenticated;
 grant execute on function public.estoque_registrar_entrada(jsonb) to service_role;
 
--- Baixa manual: usei / descartei / venceu
 create or replace function public.estoque_registrar_baixa(p jsonb)
 returns jsonb
 language plpgsql

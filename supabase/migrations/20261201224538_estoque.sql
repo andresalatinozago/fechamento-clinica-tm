@@ -15,26 +15,25 @@ create table if not exists public.estoque_produtos (
   id                   serial primary key,
   nome                 text not null unique,
   categoria            text not null check (categoria in ('injetaveis','descartaveis','anestesicos','dermocosmeticos','insumos','escritorio')),
-  unidade              text not null default 'unidade',   -- como o saldo é contado: frasco, seringa, unidade, caixa
-  unidade_compra       text,                              -- como chega na NF, ex.: caixa
-  fator_compra         numeric(10,2) not null default 1,  -- 1 unidade_compra = N unidade
-  minimo               numeric(10,2),                     -- null = ainda sem mínimo
+  unidade              text not null default 'unidade',
+  unidade_compra       text,
+  fator_compra         numeric(10,2) not null default 1,
+  minimo               numeric(10,2),
   fornecedor_id        int references public.estoque_fornecedores(id),
-  local                text,                              -- geladeira, armário sala 1...
-  controla_lote        boolean not null default false,    -- injetáveis: lote e validade obrigatórios
-  baixa_no_fechamento  boolean not null default false,    -- aparece no app de fechamento
+  local                text,
+  controla_lote        boolean not null default false,
+  baixa_no_fechamento  boolean not null default false,
   ativo                boolean not null default true,
   obs                  text,
   criado_em            timestamptz not null default now()
 );
 
--- Uma NF (ou recebimento sem NF) que chegou na clínica
 create table if not exists public.estoque_entradas (
-  id            uuid primary key default gen_random_uuid(),  -- pode vir do celular (evita duplicar em toque duplo)
+  id            uuid primary key default gen_random_uuid(),
   data_chegada  date not null,
   fornecedor_id int references public.estoque_fornecedores(id),
   nf_numero     text,
-  nf_foto_path  text,                                       -- bucket privado estoque-nf/AAAA/MM/
+  nf_foto_path  text,
   valor_total   numeric(10,2),
   bonificacao   boolean not null default false,
   obs           text,
@@ -60,7 +59,7 @@ create table if not exists public.estoque_movimentos (
   id             bigserial primary key,
   produto_id     int  not null references public.estoque_produtos(id),
   tipo           text not null check (tipo in ('entrada','uso','descarte','vencido','ajuste')),
-  quantidade     numeric(10,2) not null,                  -- em unidade de controle; saídas negativas
+  quantidade     numeric(10,2) not null,
   data           date not null default (now() at time zone 'America/Sao_Paulo')::date,
   lote           text,
   validade       date,
@@ -84,12 +83,10 @@ alter table public.estoque_contagens       enable row level security;
 alter table public.estoque_contagem_itens  enable row level security;
 alter table public.estoque_movimentos      enable row level security;
 
--- Bucket privado das fotos de NF
 insert into storage.buckets (id, name, public)
 values ('estoque-nf', 'estoque-nf', false)
 on conflict (id) do nothing;
 
--- Saldo por lote (só o que ainda tem quantidade)
 create or replace view public.v_estoque_lotes
 with (security_invoker = true) as
 select m.produto_id, p.nome, m.lote, max(m.validade) as validade,
@@ -101,7 +98,6 @@ where m.lote is not null
 group by m.produto_id, p.nome, m.lote
 having sum(m.quantidade) > 0;
 
--- Saldo, consumo e situação de cada produto
 create or replace view public.v_estoque_saldo
 with (security_invoker = true) as
 with hoje as (select (now() at time zone 'America/Sao_Paulo')::date as d),
@@ -109,7 +105,6 @@ mov as (
   select produto_id,
          count(*) as n_mov,
          sum(quantidade) as saldo,
-         -- consumo = tudo que saiu nos últimos 60 dias (uso, descarte, vencido e ajustes negativos de contagem)
          -sum(quantidade) filter (where quantidade < 0 and tipo <> 'entrada' and data >= (select d from hoje) - 60) as saiu_60d,
          max(data) filter (where tipo = 'entrada') as ultima_entrada,
          max(data) filter (where contagem_id is not null) as ultima_contagem,
@@ -151,11 +146,9 @@ left join val v on v.produto_id = p.id
 left join public.estoque_fornecedores f on f.id = p.fornecedor_id
 where p.ativo;
 
--- Lista de compras: o que acabou, está no mínimo ou dura menos de 14 dias
 create or replace view public.v_estoque_compras
 with (security_invoker = true) as
 select s.*,
-       -- sugestão: repor para 30 dias de consumo ou 2x o mínimo, o que for maior
        greatest(
          ceil(greatest(coalesce(s.consumo_dia, 0) * 30, coalesce(s.minimo, 0) * 2) - s.saldo),
          1
@@ -163,7 +156,6 @@ select s.*,
 from public.v_estoque_saldo s
 where s.situacao in ('acabou','comprar','atencao');
 
--- Baixa automática pelo app de fechamento: fechamentos.produtos_usados = [{produto_id, quantidade, lote}]
 alter table public.fechamentos add column if not exists produtos_usados jsonb not null default '[]';
 
 create or replace function public.estoque_baixa_fechamento()
@@ -177,7 +169,7 @@ begin
   if jsonb_typeof(new.produtos_usados) <> 'array' or jsonb_array_length(new.produtos_usados) = 0 then
     return new;
   end if;
-  delete from public.estoque_movimentos where fechamento_id = new.id;  -- regrava se o fechamento for editado
+  delete from public.estoque_movimentos where fechamento_id = new.id;
   for it in select * from jsonb_array_elements(new.produtos_usados) loop
     if (it->>'produto_id') is null or coalesce((it->>'quantidade')::numeric, 0) <= 0 then continue; end if;
     insert into public.estoque_movimentos (produto_id, tipo, quantidade, data, lote, validade, fechamento_id, paciente_nome)
@@ -197,7 +189,6 @@ for each row execute function public.estoque_baixa_fechamento();
 
 revoke all on function public.estoque_baixa_fechamento() from public, anon, authenticated;
 
--- Contagem: grava o que foi contado e gera o ajuste da diferença
 create or replace function public.estoque_registrar_contagem(p_itens jsonb, p_obs text default null, p_data date default null)
 returns uuid
 language plpgsql
@@ -214,7 +205,6 @@ begin
     select coalesce(sum(quantidade), 0) into esp from public.estoque_movimentos where produto_id = (it->>'produto_id')::int;
     insert into public.estoque_contagem_itens (contagem_id, produto_id, esperado, contado)
     values (cid, (it->>'produto_id')::int, esp, cnt);
-    -- sempre grava um movimento (mesmo com diferença 0) para o produto contar como "já contado"
     insert into public.estoque_movimentos (produto_id, tipo, quantidade, data, contagem_id, obs)
     values ((it->>'produto_id')::int, 'ajuste', cnt - esp, d, cid, 'contagem');
   end loop;
