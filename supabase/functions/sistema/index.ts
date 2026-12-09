@@ -45,6 +45,20 @@ async function segredo(nome: string): Promise<string> {
   return (cache[nome] = String(data).trim());
 }
 
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
+}
+
 async function rpc(nome: string, args: Record<string, unknown>) {
   const { data, error } = await sb.rpc(nome, args);
   if (error) throw new Error(error.message);
@@ -66,6 +80,8 @@ Deno.serve(async (req) => {
     const pin = req.headers.get("x-app-pin") ?? "", adm = req.headers.get("x-admin-key") ?? "";
     const okPin = !!pin && pin === (await segredo("APP_PIN"));
     const okAdm = !okPin && !!adm && adm === (await segredo("ADMIN_KEY")); // rotinas e testes internos
+    const bloq = await trava(req, okPin || okAdm);
+    if (bloq) return bloq;
     if (!okPin && !okAdm) return json({ erro: "PIN inválido" }, 401);
     const por = `sistema:${(req.headers.get("x-usuario") ?? "recepção").slice(0, 40)}`;
     const corpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};

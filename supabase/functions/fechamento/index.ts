@@ -41,6 +41,20 @@ async function segredo(nome: string): Promise<string> {
   return (cache[nome] = data as string);
 }
 
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
+}
+
 // ---------- Amigo ----------
 async function amigo(path: string) {
   const r = await fetch(`${AMIGO_BASE}/${path}`, { headers: { authorization: `Bearer ${await segredo("AMIGO_TOKEN")}` } });
@@ -163,9 +177,13 @@ async function gravarNotasNasAbas(nome: string, valorTotal: number, notas: NotaP
 }
 
 // ---------- Rotas ----------
-async function exigirPin(req: Request) {
+async function exigirPin(req: Request): Promise<Response | null> {
   const pin = req.headers.get("x-app-pin") ?? "";
-  if (!pin || pin !== (await segredo("APP_PIN"))) throw Object.assign(new Error("PIN inválido"), { status: 401 });
+  const ok = !!pin && pin === (await segredo("APP_PIN"));
+  const bloq = await trava(req, ok);
+  if (bloq) return bloq;
+  if (!ok) throw Object.assign(new Error("PIN inválido"), { status: 401 });
+  return null;
 }
 
 async function rotaAgenda(url: URL) {
@@ -328,7 +346,8 @@ Deno.serve(async (req) => {
   const acao = url.searchParams.get("acao");
   try {
     if (acao === "recibo") return await rotaRecibo(url);
-    await exigirPin(req);
+    const bloq = await exigirPin(req);
+    if (bloq) return bloq;
     if (acao === "agenda") return await rotaAgenda(url);
     if (acao === "listas") return await rotaListas();
     if (acao === "paciente") return await rotaPaciente(url);
