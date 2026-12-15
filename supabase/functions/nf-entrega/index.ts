@@ -4,7 +4,8 @@
 //   2. atualiza a planilha: coluna "notas fiscais" e "Última NF emitida" do Controle e a linha da nota na aba "Notas fiscais AAAA";
 //   3. avisa a equipe quando alguma etapa falhou.
 // Chamada pelo banco (nf_entregar, com x-admin-key) no fim do workflow nf-auto e pela rotina horária nf-entrega-pendentes.
-// Só mexe em notas com entrega_auto = true. Parcelas futuras não passam por aqui.
+// WhatsApp só para notas com entrega_auto = true (escolha obrigatória na aprovação). A planilha é marcada para toda nota emitida,
+// com ou sem WhatsApp. Parcelas futuras não passam por aqui.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -223,7 +224,7 @@ Deno.serve(async (req) => {
   // teste = true: não envia nem escreve nada, só mostra a mensagem e o que seria feito (aceita notas fora da rotina automática)
   const { data: rows, error } = await sb.rpc("nf_para_entrega", { p_ids: ids });
   if (error) return json({ erro: error.message }, 500);
-  const notas = (rows ?? []).filter((n: Nota) => teste || n.entrega_auto) as Nota[];
+  const notas = (rows ?? []) as Nota[];
   const h = horaSP(), ini = Number(await config("entrega_hora_inicio") || 8), fimH = Number(await config("entrega_hora_fim") || 21);
   const noHorario = h >= ini && h < fimH;
   const out: any[] = [];
@@ -231,25 +232,26 @@ Deno.serve(async (req) => {
 
   // Agrupa por pagador (uma mensagem por pessoa/fechamento)
   const grupos = new Map<string, Nota[]>();
-  for (const n of notas) { const k = `${n.fechamento_id ?? n.id}|${n.pagador_celular ?? ""}`; grupos.set(k, [...(grupos.get(k) ?? []), n]); }
+  for (const n of notas) { const k = `${n.fechamento_id ?? n.id}|${n.pagador_celular ?? ""}|${n.entrega_auto ? "wa" : "sem-wa"}`; grupos.set(k, [...(grupos.get(k) ?? []), n]); }
 
   for (const [, lista] of grupos) {
     const nome = lista[0].nome_fechamento ?? lista[0].pagador_nome ?? "";
     const falhas = lista.filter((n) => n.emissao_status !== "emitida" || n.emissao_erro || n.pos_erro || !pronta(n));
     for (const n of falhas) problemas.push(`${nome}: nota ${n.tipo} ${brl(n.valor)}: ${n.emissao_erro ?? n.pos_erro ?? (n.emissao_status === "emitida" ? "links do Amigo não gerados" : `status ${n.emissao_status}`)}`);
     const prontas = lista.filter(pronta);
+    const auto = lista.every((n) => n.entrega_auto);
     if (teste) {
       let conversa: string | null = null;
       try { conversa = (lista[0].pagador_celular ?? "").length >= 10 ? ((await acharConversa(lista[0].pagador_celular!)) ? "achada" : "não achada") : "sem celular"; }
       catch (e) { conversa = `erro: ${(e as Error).message}`; }
-      out.push({ paciente: nome, celular_final: (lista[0].pagador_celular ?? "").slice(-4), conversa, prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null });
+      out.push({ paciente: nome, whatsapp_auto: auto, celular_final: (lista[0].pagador_celular ?? "").slice(-4), conversa, prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null });
       continue;
     }
     let enviado = prontas.length > 0 && prontas.every((n) => n.whatsapp_enviado_em);
     let erroW: string | null = null;
 
     // WhatsApp: só quando todas as notas do dia desse paciente estão prontas
-    if (prontas.length && prontas.length === lista.length && !enviado) {
+    if (auto && prontas.length && prontas.length === lista.length && !enviado) {
       if (!noHorario) erroW = `fora do horário (${ini}h às ${fimH}h): vai na próxima rodada`;
       else {
         try {
@@ -270,8 +272,8 @@ Deno.serve(async (req) => {
     for (const n of lista) {
       const ok = pronta(n);
       const erro = [erroW, erroP].filter(Boolean).join(" · ") || null;
-      await sb.rpc("nf_entrega_gravar", { p_id: n.id, p_whatsapp: ok && enviado, p_planilha: ok && !erroP && enviado, p_erro: erro });
-      out.push({ id: n.id, numero: n.numero, whatsapp: ok && enviado, planilha: !erroP, erro });
+      await sb.rpc("nf_entrega_gravar", { p_id: n.id, p_whatsapp: ok && enviado, p_planilha: ok && !erroP && (enviado || !auto), p_erro: erro });
+      out.push({ id: n.id, numero: n.numero, whatsapp_auto: auto, whatsapp: ok && enviado, planilha: !erroP, erro });
     }
   }
 
