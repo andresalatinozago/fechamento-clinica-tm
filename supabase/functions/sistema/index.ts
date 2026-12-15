@@ -2,7 +2,11 @@
 // Servidor do sistema web (sistema.html). Mesmo PIN do app de fechamento (header x-app-pin = APP_PIN).
 // Só lê e grava pelas funções do banco (security definer); nenhum segredo vai para o site.
 //
-//   GET  ?acao=ping
+//   POST ?acao=login            {login, senha} -> {token, nome, perfil}  (sem PIN; erros contam na trava)
+//   POST ?acao=logout           encerra a sessão do header x-sessao
+//   GET  ?acao=ping             -> {ok, nome, perfil}
+// Acesso: header x-sessao (usuário e senha, perfil admin ou recepcao) ou x-app-pin (PIN da clínica, perfil admin).
+// Perfil recepcao: o servidor tira o "total pago" dos pacientes e os valores das compras do Mercado Livre.
 //   GET  ?acao=agenda&inicio=AAAA-MM-DD&fim=AAAA-MM-DD
 //   POST ?acao=envio            {id, tipo: confirmacao|lembrete|podemos, marcar: true|false}
 //   GET  ?acao=atendimentos&de=&ate=
@@ -10,9 +14,9 @@
 //   GET  ?acao=paciente&id=
 //   GET  ?acao=notas&ate=        pendentes + programadas até a data
 //   GET  ?acao=emitidas&de=&ate=&q=
-//   POST ?acao=nf_aprovar       {itens:[{id, valor?}]}
+//   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp}]}  (whatsapp obrigatório: true/false)
 //   GET  ?acao=nf_atendimentos&paciente_id=
-//   POST ?acao=nf_emitir        {atendimento_id, chave, itens:[{tipo, valor, recibo, nome, cpf}]}
+//   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf}]}  (whatsapp obrigatório)
 //   GET  ?acao=estoque
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
 //   POST ?acao=minimo           {produto_id, minimo}
@@ -28,7 +32,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, x-app-pin, x-admin-key, x-usuario, authorization, apikey",
+  "access-control-allow-headers": "content-type, x-app-pin, x-sessao, x-admin-key, x-usuario, authorization, apikey",
   "access-control-allow-methods": "GET, POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
@@ -43,6 +47,20 @@ async function segredo(nome: string): Promise<string> {
   const { data } = await sb.rpc("get_app_secret", { p_name: nome });
   if (!data) throw new Error(`Segredo ${nome} não configurado`);
   return (cache[nome] = String(data).trim());
+}
+
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
 }
 
 async function rpc(nome: string, args: Record<string, unknown>) {
@@ -63,15 +81,31 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const acao = url.searchParams.get("acao") ?? "";
   try {
-    const pin = req.headers.get("x-app-pin") ?? "", adm = req.headers.get("x-admin-key") ?? "";
-    const okPin = !!pin && pin === (await segredo("APP_PIN"));
-    const okAdm = !okPin && !!adm && adm === (await segredo("ADMIN_KEY")); // rotinas e testes internos
-    if (!okPin && !okAdm) return json({ erro: "PIN inválido" }, 401);
-    const por = `sistema:${(req.headers.get("x-usuario") ?? "recepção").slice(0, 40)}`;
     const corpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    if (acao === "login") {
+      const r = await rpc("sistema_login", { p_login: String(corpo.login ?? "").slice(0, 60), p_senha: String(corpo.senha ?? "").slice(0, 200) });
+      const bl = await trava(req, !!r);
+      if (bl) return bl;
+      if (!r) return json({ erro: "Usuário ou senha incorretos" }, 401);
+      return json(r);
+    }
+    const tok = req.headers.get("x-sessao") ?? "";
+    const sessao: any = tok ? await rpc("sistema_sessao", { p_token: tok }) : null;
+    const pin = req.headers.get("x-app-pin") ?? "", adm = req.headers.get("x-admin-key") ?? "";
+    const okPin = !sessao && !!pin && pin === (await segredo("APP_PIN"));
+    const okAdm = !sessao && !okPin && !!adm && adm === (await segredo("ADMIN_KEY")); // rotinas e testes internos
+    const bloq = await trava(req, !!sessao || okPin || okAdm || (!!tok && !pin && !adm));
+    if (bloq) return bloq;
+    if (!sessao && !okPin && !okAdm) return json({ erro: tok ? "Sessão expirada. Entre de novo." : "PIN inválido" }, 401);
+    const perfil: string = sessao?.perfil ?? "admin";
+    const recep = perfil === "recepcao";
+    const por = `sistema:${String(sessao?.nome ?? req.headers.get("x-usuario") ?? "recepção").slice(0, 40)}`;
 
     switch (acao) {
       case "ping":
+        return json({ ok: true, nome: sessao?.nome ?? null, perfil });
+      case "logout":
+        if (tok) await rpc("sistema_logout", { p_token: tok });
         return json({ ok: true });
 
       case "agenda": {
@@ -109,11 +143,16 @@ Deno.serve(async (req) => {
       }
 
       case "pacientes":
-        return json({ itens: await rpc("sistema_pacientes", { p_q: (url.searchParams.get("q") ?? "").slice(0, 80) }) });
+      {
+        const it = (await rpc("sistema_pacientes", { p_q: (url.searchParams.get("q") ?? "").slice(0, 80) })) ?? [];
+        return json({ itens: recep ? it.map((p: any) => ({ ...p, total_pago: null })) : it });
+      }
       case "paciente": {
         const id = Number(url.searchParams.get("id"));
         if (!id) return json({ erro: "id inválido" }, 400);
-        return json(await rpc("sistema_paciente", { p_id: id }));
+        const d: any = await rpc("sistema_paciente", { p_id: id });
+        if (recep && d?.dados) d.dados.total_pago = null;
+        return json(d);
       }
 
       case "notas": {
@@ -128,8 +167,9 @@ Deno.serve(async (req) => {
       case "nf_aprovar": {
         const itens = (Array.isArray(corpo.itens) ? corpo.itens : [])
           .filter((x: any) => Number(x?.id) > 0)
-          .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor) }));
+          .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor), whatsapp: typeof x.whatsapp === "boolean" ? x.whatsapp : null }));
         if (!itens.length) return json({ erro: "Nenhuma nota" }, 400);
+        if (itens.some((x: any) => x.whatsapp === null)) return json({ erro: "Escolha se cada nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
         return json(await rpc("sistema_nf_aprovar", { p_itens: itens, p_por: por }));
       }
       case "nf_atendimentos": {
@@ -142,7 +182,8 @@ Deno.serve(async (req) => {
           tipo: x?.tipo === "imposto" ? "imposto" : "consulta", valor: Number(x?.valor) || 0, recibo: !!x?.recibo,
           nome: String(x?.nome ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""),
         }));
-        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? "") }));
+        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
+        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
       }
 
       case "estoque": {
@@ -185,7 +226,11 @@ Deno.serve(async (req) => {
       }
 
       case "compras_ml":
-        return json(await rpc("sistema_compras_ml", {}));
+      {
+        const d: any = await rpc("sistema_compras_ml", {});
+        if (recep && Array.isArray(d?.itens)) d.itens = d.itens.map((c: any) => ({ ...c, valor: null }));
+        return json(d);
+      }
 
       default:
         return json({ erro: "Rota desconhecida" }, 404);

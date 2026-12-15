@@ -47,7 +47,7 @@ h2{margin:0;font-size:16px}
 .tabs button{border:0;background:none;padding:11px 14px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
 .tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--acc)}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
-input[type=text],input[type=search],input[type=date],input[type=number],input[inputmode],select{border:1px solid #D5D1C8;border-radius:10px;padding:9px 11px;font-size:14px;background:#fff;min-height:42px;min-width:0}
+input[type=text],input[type=password],input[type=search],input[type=date],input[type=number],input[inputmode],select{border:1px solid #D5D1C8;border-radius:10px;padding:9px 11px;font-size:14px;background:#fff;min-height:42px;min-width:0}
 .chip{display:inline-block;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .c-ok{color:var(--acc2);background:var(--accbg)}.c-warn{color:var(--warn);background:var(--warnbg)}.c-err{color:var(--err);background:var(--errbg)}.c-info{color:var(--info);background:var(--infobg)}.c-gray{color:var(--muted);background:var(--gray)}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
@@ -117,6 +117,9 @@ const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pin = () => { try { return localStorage.getItem("tm_pin") || ""; } catch { return ""; } };
+const sessao = () => { try { return localStorage.getItem("tm_sessao") || ""; } catch { return ""; } };
+const EU = { nome: null, perfil: "admin" };
+const ADM = () => EU.perfil === "admin";
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const somaDias = (s, n) => { const d = new Date(s + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dow = (s) => new Date(s + "T12:00:00Z").getUTCDay();
@@ -132,11 +135,11 @@ async function api(acao, params = {}, body) {
   const q = new URLSearchParams({ acao, ...params });
   const r = await fetch(`${API}?${q}`, {
     method: body ? "POST" : "GET",
-    headers: { "x-app-pin": pin(), authorization: `Bearer ${ANON}`, apikey: ANON, ...(body ? { "content-type": "application/json" } : {}) },
+    headers: { ...(sessao() ? { "x-sessao": sessao() } : { "x-app-pin": pin() }), authorization: `Bearer ${ANON}`, apikey: ANON, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { telaPin("PIN inválido. Digite de novo."); throw new Error("PIN"); }
+  if (r.status === 401 && acao !== "login") { try { localStorage.removeItem("tm_sessao"); } catch {} telaPin(j.erro || "Entre de novo."); throw new Error("PIN"); }
   if (!r.ok || j.ok === false) throw new Error(j.erro || `Erro ${r.status}`);
   return j;
 }
@@ -155,22 +158,38 @@ function confirmar(titulo, html, botao = "Confirmar") {
 
 // ---------- casca ----------
 const TELAS = [["agenda", "Agenda"], ["conferencia", "Conferir agenda"], ["atendimentos", "Atendimentos"], ["pacientes", "Pacientes"], ["notas", "Notas fiscais"], ["estoque", "Estoque"]];
-function telaPin(msg = "") {
-  $("#raiz").innerHTML = `<div class="pinbox"><h1>Clínica TM</h1><p class="sub">Digite o código da clínica (o mesmo do app de fechamento).</p>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Código da clínica">
-    <button class="btn pri" id="entrar">Entrar</button><p class="err" style="display:${msg ? "block" : "none"}">${esc(msg)}</p></div>`;
-  const go = async () => {
-    const v = $("#pin").value.trim(); if (!v) return;
-    try { localStorage.setItem("tm_pin", v); } catch {}
-    try { await api("ping"); iniciar(); } catch (e) { if (e.message !== "PIN") telaPin(e.message); }
+function telaPin(msg = "", modoPin = false) {
+  $("#raiz").innerHTML = `<form class="pinbox" id="fl" autocomplete="on"><h1>Clínica TM</h1>
+    ${modoPin ? `<p class="sub">Digite o código da clínica (o mesmo do app de fechamento).</p>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Código da clínica">`
+    : `<p class="sub">Entre com o seu usuário e senha.</p>
+      <input id="usu" type="text" autocomplete="username" autocapitalize="none" placeholder="Usuário" aria-label="Usuário" style="text-align:center;font-size:17px;letter-spacing:0">
+      <input id="sen" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha" style="text-align:center;font-size:17px;letter-spacing:0">`}
+    <button class="btn pri" type="submit">Entrar</button><p class="err" style="display:${msg ? "block" : "none"}">${esc(msg)}</p>
+    <a href="#" id="troca" class="sub">${modoPin ? "Entrar com usuário e senha" : "Entrar com o código da clínica"}</a></form>`;
+  $("#troca").onclick = (e) => { e.preventDefault(); telaPin("", !modoPin); };
+  $("#fl").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      if (modoPin) {
+        const v = $("#pin").value.trim(); if (!v) return;
+        try { localStorage.setItem("tm_pin", v); localStorage.removeItem("tm_sessao"); } catch {}
+      } else {
+        const u = $("#usu").value.trim(), sv = $("#sen").value; if (!u || !sv) return;
+        const r = await api("login", {}, { login: u, senha: sv });
+        try { localStorage.setItem("tm_sessao", r.token); } catch {}
+      }
+      await entrar();
+    } catch (e2) { if (e2.message !== "PIN") telaPin(e2.message, modoPin); }
   };
-  $("#entrar").onclick = go; $("#pin").onkeydown = (e) => { if (e.key === "Enter") go(); }; $("#pin").focus();
+  (modoPin ? $("#pin") : $("#usu")).focus();
 }
+async function entrar() { const p = await api("ping"); EU.nome = p.nome; EU.perfil = p.perfil || "admin"; iniciar(); }
 function casca(atual) {
   $("#raiz").innerHTML = `<div class="app"><nav class="menu" aria-label="Menu"><div class="brand"><b>Clínica TM</b><span>Sistema da clínica</span></div>
     <div class="links">${TELAS.map(([k, l]) => `<a href="#${k}" class="${k === atual ? "on" : ""}">${l}</a>`).join("")}</div>
-    <div class="rodape"><a href="./">App de fechamento</a><a href="estoque.html">App de estoque</a><a href="#" id="sair">Sair</a></div></nav><main id="tela"></main></div>`;
-  $("#sair").onclick = (e) => { e.preventDefault(); try { localStorage.removeItem("tm_pin"); } catch {} telaPin(); };
+    <div class="rodape">${EU.nome ? `<span>${esc(EU.nome)}</span>` : ""}<a href="./">App de fechamento</a><a href="estoque.html">App de estoque</a><a href="#" id="sair">Sair</a></div></nav><main id="tela"></main></div>`;
+  $("#sair").onclick = async (e) => { e.preventDefault(); if (sessao()) { try { await api("logout", {}, {}); } catch {} } try { localStorage.removeItem("tm_pin"); localStorage.removeItem("tm_sessao"); } catch {} telaPin(); };
 }
 function rota() {
   const k = (location.hash.slice(1).split("/")[0]) || "agenda";
@@ -361,9 +380,9 @@ async function telaPacientes() {
   const buscar = async () => {
     try {
       const it = (await api("pacientes", { q: PC.q })).itens || [];
-      $("#lista").outerHTML = `<section class="card" id="lista">${PC.q ? "" : `<p class="sub" style="margin:0 0 8px">Atendidas mais recentemente</p>`}${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Celular</th><th class="num">Atendimentos</th><th class="num">Total pago</th><th>Última visita</th><th>Como conheceu</th></tr></thead><tbody>
+      $("#lista").outerHTML = `<section class="card" id="lista">${PC.q ? "" : `<p class="sub" style="margin:0 0 8px">Atendidas mais recentemente</p>`}${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Celular</th><th class="num">Atendimentos</th>${ADM() ? `<th class="num">Total pago</th>` : ""}<th>Última visita</th><th>Como conheceu</th></tr></thead><tbody>
       ${it.map((p) => `<tr class="click" data-id="${p.id}"><td data-l="Paciente"><b>${esc(p.nome)}</b></td><td data-l="Celular">${esc(p.celular || "")}</td><td class="num" data-l="Atendimentos">${p.atendimentos || 0}</td>
-        <td class="num" data-l="Total pago">${brl(p.total_pago || 0)}</td><td data-l="Última visita">${ddmmaa(p.ultima_visita)}</td><td data-l="Como conheceu">${esc(cap(p.primeira_origem || ""))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Ninguém encontrado.</p>`}</section>`;
+        ${ADM() ? `<td class="num" data-l="Total pago">${brl(p.total_pago || 0)}</td>` : ""}<td data-l="Última visita">${ddmmaa(p.ultima_visita)}</td><td data-l="Como conheceu">${esc(cap(p.primeira_origem || ""))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Ninguém encontrado.</p>`}</section>`;
       document.querySelectorAll("tr[data-id]").forEach((x) => x.onclick = () => location.hash = "#pacientes/" + x.dataset.id);
     } catch (e) { const l = $("#lista"); if (l) l.outerHTML = `<p class="err" id="lista">${esc(e.message)}</p>`; }
   };
@@ -378,7 +397,7 @@ async function fichaPaciente(id) {
   const futuros = (d.agenda || []).filter((a) => a.dia >= hoje() && a.status !== "desmarcou");
   $("#fx").outerHTML = `<div class="top"><div><h1>${esc(p.nome || "")}</h1><span class="sub">${esc(p.celular || "sem celular")} · ${p.cpf ? "CPF no cadastro" : "sem CPF"} · ${esc(cap(p.primeira_origem || ""))}</span></div>
     <button class="btn pri" id="emitir">Emitir nota</button></div>
-  <div class="kpis"><div class="kpi"><span>Total pago</span><b>${brl(p.total_pago || 0)}</b></div><div class="kpi"><span>Atendimentos</span><b>${p.atendimentos || 0}</b></div>
+  <div class="kpis">${ADM() ? `<div class="kpi"><span>Total pago</span><b>${brl(p.total_pago || 0)}</b></div>` : ""}<div class="kpi"><span>Atendimentos</span><b>${p.atendimentos || 0}</b></div>
     <div class="kpi"><span>Primeira visita</span><b>${ddmmaa(p.primeira_visita) || "-"}</b></div><div class="kpi"><span>Última visita</span><b>${ddmmaa(p.ultima_visita) || "-"}</b></div>
     <div class="kpi"><span>Próximo horário</span><b>${futuros.length ? ddmm(futuros[futuros.length - 1].dia) + " " + futuros[futuros.length - 1].hora : "Não marcado"}</b></div></div>
   <div class="ficha">
@@ -458,7 +477,7 @@ async function nfEmitidasLista() {
     const it = (await api("emitidas", { de: NF.de, ate: NF.ate, q: NF.q })).itens || [];
     const tot = it.filter((n) => n.status === "emitida").reduce((t, n) => t + Number(n.valor || 0), 0);
     const ck = (b, aplica = true) => !aplica ? `<span class="chip c-gray">Não leva</span>` : b ? `<span class="chip c-ok">Feito</span>` : `<span class="chip c-warn">Na fila</span>`;
-    box.className = ""; box.innerHTML = `<section class="card"><p class="sub" style="margin:0 0 8px">${it.length} notas · ${brl(tot, true)} emitidos</p>${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nº</th><th>Data</th><th>Tomador</th><th>Tipo</th><th class="num">Valor</th><th>Recibo</th><th>Prontuário</th><th>WhatsApp</th></tr></thead><tbody>
+    box.className = ""; box.innerHTML = `<section class="card"><p class="sub" style="margin:0 0 8px">${it.length} notas${ADM() ? ` · ${brl(tot, true)} emitidos` : ""}</p>${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nº</th><th>Data</th><th>Tomador</th><th>Tipo</th><th class="num">Valor</th><th>Recibo</th><th>Prontuário</th><th>WhatsApp</th></tr></thead><tbody>
     ${it.map((n) => `<tr><td data-l="Nº">${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.numero)}</a>` : esc(n.numero)}</td><td data-l="Data">${ddmm(n.emitida_em)}</td><td data-l="Tomador"><b>${esc(n.tomador || "")}</b>${n.status === "cancelada" ? ` <span class="chip c-err">Cancelada</span>` : ""}</td>
       <td data-l="Tipo">${esc(cap(n.tipo || ""))}</td><td class="num" data-l="Valor"><b>${brl(n.valor, true)}</b></td><td data-l="Recibo">${ck(n.recibo, n.com_recibo)}</td><td data-l="Prontuário">${ck(n.prontuario)}</td><td data-l="WhatsApp">${ck(n.whatsapp)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota nesse período.</p>`}</section>`;
   } catch (e) { box.className = "err"; box.textContent = e.message; }
@@ -613,13 +632,13 @@ async function estML() {
   $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
     <section class="card row" style="align-items:flex-end"><label class="f" style="flex:1 1 220px">Buscar produto<input type="search" id="mq" value="${esc(ES.mlq)}" placeholder="Ex.: seringa, luva"></label>
     <label class="f">Categoria<select id="mc"><option value="clinica" ${ES.mlcat === "clinica" ? "selected" : ""}>Só da clínica</option><option value="todas" ${ES.mlcat === "todas" ? "selected" : ""}>Todas as compras</option>${cats.map((c) => `<option ${ES.mlcat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></section>
-    <div class="kpis"><div class="kpi"><span>Itens comprados (pedidos)</span><b>${v.length}</b></div><div class="kpi"><span>Gasto no período todo</span><b>${brl(v.reduce((t, c) => t + Number(c.valor || 0), 0))}</b></div><div class="kpi"><span>Últimos 12 meses</span><b>${brl(tot12)}</b></div><div class="kpi"><span>Produtos diferentes</span><b>${lista.length}</b></div></div>
-    <section class="card"><h2 style="margin-bottom:8px">Por produto</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Compras</th><th class="num">Embalagens</th><th class="num">Total gasto</th><th>Última compra</th><th class="num">Último preço</th></tr></thead><tbody>
+    <div class="kpis"><div class="kpi"><span>Itens comprados (pedidos)</span><b>${v.length}</b></div>${ADM() ? `<div class="kpi"><span>Gasto no período todo</span><b>${brl(v.reduce((t, c) => t + Number(c.valor || 0), 0))}</b></div><div class="kpi"><span>Últimos 12 meses</span><b>${brl(tot12)}</b></div>` : ""}<div class="kpi"><span>Produtos diferentes</span><b>${lista.length}</b></div></div>
+    <section class="card"><h2 style="margin-bottom:8px">Por produto</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Compras</th><th class="num">Embalagens</th>${ADM() ? `<th class="num">Total gasto</th>` : ""}<th>Última compra</th>${ADM() ? `<th class="num">Último preço</th>` : ""}</tr></thead><tbody>
     ${lista.slice(0, 150).map((a) => `<tr><td data-l="Produto"><b>${esc(a.item)}</b>${a.prod ? ` <span class="chip c-ok">no estoque</span>` : ""}</td><td data-l="Categoria">${esc(a.cat || "")}</td><td class="num" data-l="Compras">${a.n}</td><td class="num" data-l="Embalagens">${num(a.qtd)}</td>
-      <td class="num" data-l="Total gasto"><b>${brl(a.total)}</b></td><td data-l="Última compra">${ddmmaa(a.ult)}</td><td class="num" data-l="Último preço">${a.ultv != null ? brl(a.ultv, true) : ""}</td></tr>`).join("")}</tbody></table></div>
+      ${ADM() ? `<td class="num" data-l="Total gasto"><b>${brl(a.total)}</b></td>` : ""}<td data-l="Última compra">${ddmmaa(a.ult)}</td>${ADM() ? `<td class="num" data-l="Último preço">${a.ultv != null ? brl(a.ultv, true) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>
     ${lista.length > 150 ? `<p class="sub">Mostrando os 150 maiores gastos. Use a busca para achar o resto.</p>` : ""}</section>
-    <section class="card"><h2 style="margin-bottom:8px">Pedidos mais recentes</h2><div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Anúncio</th><th class="num">Qtd</th><th class="num">Valor</th></tr></thead><tbody>
-    ${v.filter((c) => c.data).slice(0, 40).map((c) => `<tr><td data-l="Data">${ddmmaa(c.data)}</td><td data-l="Anúncio">${esc(c.titulo || "")}</td><td class="num" data-l="Qtd">${c.qtd ?? ""}</td><td class="num" data-l="Valor">${brl(c.valor, true)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+    <section class="card"><h2 style="margin-bottom:8px">Pedidos mais recentes</h2><div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Anúncio</th><th class="num">Qtd</th>${ADM() ? `<th class="num">Valor</th>` : ""}</tr></thead><tbody>
+    ${v.filter((c) => c.data).slice(0, 40).map((c) => `<tr><td data-l="Data">${ddmmaa(c.data)}</td><td data-l="Anúncio">${esc(c.titulo || "")}</td><td class="num" data-l="Qtd">${c.qtd ?? ""}</td>${ADM() ? `<td class="num" data-l="Valor">${brl(c.valor, true)}</td>` : ""}</tr>`).join("")}</tbody></table></div></section></div>`;
   let t; $("#mq").oninput = (e) => { ES.mlq = e.target.value; clearTimeout(t); t = setTimeout(() => { const pos = e.target.selectionStart; estML().then(() => { const i = $("#mq"); i.focus(); i.setSelectionRange(pos, pos); }); }, 300); };
   $("#mc").onchange = (e) => { ES.mlcat = e.target.value; estML(); };
 }
@@ -641,7 +660,7 @@ function novoProduto() {
 }
 
 // ---------- início ----------
-if (!pin()) telaPin(); else api("ping").then(iniciar).catch((e) => { if (e.message !== "PIN") telaPin(e.message); });
+if (!pin() && !sessao()) telaPin(); else entrar().catch((e) => { if (e.message !== "PIN") telaPin(e.message); });
 </script>
 </body>
 </html>
