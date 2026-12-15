@@ -336,11 +336,8 @@ async function telaAtendimentos() {
     const per = dados.filter((r) => !b || String(r.nome || "").toLowerCase().includes(b));
     const okF = { todos: () => true, valor: (r) => r.valor > 0, semnf: (r) => r.valor > 0 && ["c-err", "c-warn"].includes(nfResumo(r.nf, r.valor)[1]), japago: (r) => !(r.valor > 0) };
     const v = per.filter(okF[AT.f]);
-    const fat = per.reduce((t, r) => t + Number(r.valor || 0), 0), pag = per.filter((r) => r.valor > 0).length;
-    const procs = per.reduce((t, r) => t + (r.procedimentos || []).length, 0);
-    $("#at").innerHTML = `<div class="kpis"><div class="kpi"><span>Atendimentos</span><b>${per.length}</b></div><div class="kpi"><span>Faturado</span><b>${brl(fat)}</b></div>
-      <div class="kpi"><span>Ticket médio</span><b>${pag ? brl(fat / pag) : "R$ 0"}</b></div><div class="kpi"><span>Procedimentos feitos</span><b>${procs}</b></div></div>
-      <section class="card" style="margin-top:14px"><div class="row" style="margin-bottom:10px">${[["todos", "Todos"], ["valor", "Com pagamento"], ["semnf", "Pagou e falta nota"], ["japago", "Já pago / retorno"]].map(([k, l]) => `<button class="pill ${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
+    $("#at").innerHTML = `
+      <section class="card"><div class="row" style="margin-bottom:10px">${[["todos", "Todos"], ["valor", "Com pagamento"], ["semnf", "Pagou e falta nota"], ["japago", "Já pago / retorno"]].map(([k, l]) => `<button class="pill ${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
       ${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Paciente</th><th class="num">Valor</th><th>Pagamento</th><th>Procedimentos</th><th>Como conheceu</th><th>Nota fiscal</th></tr></thead><tbody>
       ${v.map((r) => { const nf = nfResumo(r.nf, r.valor); return `<tr class="click" data-pac="${r.paciente_id || ""}"><td data-l="Data">${ddmm(r.data)}</td><td data-l="Paciente"><b>${esc(r.nome)}</b>${r.obs ? `<div class="sub">${esc(r.obs)}</div>` : ""}</td>
         <td class="num" data-l="Valor"><b>${brl(r.valor)}</b></td><td data-l="Pagamento">${esc(PAG[r.pagamento] || r.pagamento || "")}</td><td data-l="Procedimentos">${esc(cap((r.procedimentos || []).join(", ")))}</td>
