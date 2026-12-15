@@ -4,7 +4,9 @@
 //   2. Conciliação_atendimentos_e_NFs_2026: aba do mês da emissão ("Nov 2026"...), contadores do topo e a aba "Resumo NFs".
 // Acrescenta só as notas que ainda não estão na planilha (procura pelo número em todas as abas) e marca as canceladas.
 // Não mexe na aba "Conciliação" (paciente x atendimento), que continua sendo refeita à parte.
+// 3. NFs Fracionadas: aba "Pacotes", uma linha por pacote programado no sistema web (nf_pacotes), escrita uma vez.
 // Chamada pelo banco (nf_planilhas_sincronizar, com x-admin-key) de hora em hora. Body opcional: {"teste":true,"desde":"AAAA-MM-DD"}.
+// {"so_pacotes":true} escreve só os pacotes novos (chamado logo depois de programar no sistema).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -135,6 +137,51 @@ async function fracionadas(notas: Nota[], teste: boolean) {
   return res;
 }
 
+// ---------- Pacotes programados no sistema -> aba Pacotes (NFs Fracionadas) ----------
+// Escreve uma linha por pacote, colunas A a M (as parcelas aparecem sozinhas na aba Parcelas, por fórmula).
+// Cada pacote é escrito uma vez; alterações e cancelamentos depois disso ficam só no sistema.
+type Pacote = { id: number; paciente: string; tomador: string; tipo: string; n: number; frequencia: string; obs: string | null; criado_por: string | null; criado_em: string; parcelas: { data: string; valor: number }[] };
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+const ddmmaa = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
+
+async function pacotes(teste: boolean) {
+  const { data, error } = await sb.rpc("nf_pacotes_para_planilha");
+  if (error) throw new Error(error.message);
+  const lista = (data ?? []) as Pacote[];
+  if (!lista.length) return { escritos: [] };
+  const aba = (await abas(FRAC)).find((s) => s.title === "Pacotes");
+  if (!aba) throw new Error("aba Pacotes não encontrada");
+  const [colA] = await lerVarias(FRAC, ["'Pacotes'!A1:A"]);
+  let ultimaLinha = 1, maior = 0;
+  (colA ?? []).forEach((r, i) => { const v = String(r[0] ?? "").trim(); if (v) ultimaLinha = i + 1; const m = v.match(/^P(\d+)$/); if (m) maior = Math.max(maior, Number(m[1])); });
+  const linhas: unknown[][] = []; const ids: [number, string][] = [];
+  for (const k of lista) {
+    const pc = k.parcelas ?? [];
+    if (!pc.length) continue;
+    const id = `P${++maior}`;
+    const total = Math.round(pc.reduce((t, x) => t + Number(x.valor), 0) * 100) / 100;
+    const cont = new Map<number, number>(); pc.forEach((x) => cont.set(Number(x.valor), (cont.get(Number(x.valor)) ?? 0) + 1));
+    const porNota = [...cont].sort((a, b) => b[1] - a[1])[0][0];
+    const nome = semAcento(k.tomador) === semAcento(k.paciente) ? `${k.tomador} (pacote de ${pc.length})` : `${k.tomador} (pacote de ${k.paciente})`;
+    const primeira = pc[0].data;
+    const obs = [`Programado no sistema por ${String(k.criado_por ?? "").replace(/^sistema:/, "")} em ${ddmmaa(local(k.criado_em).slice(0, 10))}`,
+      `datas: ${pc.map((x) => ddmm(x.data) + (Number(x.valor) !== porNota ? ` (${brl(Number(x.valor))})` : "")).join(", ")}`, k.obs].filter(Boolean).join(". ");
+    linhas.push([id, nome, semAcento(k.tomador), total, pc.length, porNota, k.frequencia, serialData(primeira), serialData(primeira.slice(0, 8) + "01"), "", 1, k.tipo === "imposto" ? "Imposto" : "Consulta", obs]);
+    ids.push([k.id, id]);
+  }
+  if (teste || !linhas.length) return { escritos: ids.map(([, id]) => id), teste };
+  const r0 = ultimaLinha + 1, r1 = r0 + linhas.length - 1;
+  try {
+    await escrever(FRAC, [{ range: `'Pacotes'!A${r0}:M${r1}`, values: linhas }]);
+    await lote(FRAC, [fmtCol(aba.sheetId, r0 - 1, r1, 3, FMT.real), fmtCol(aba.sheetId, r0 - 1, r1, 5, FMT.real), fmtCol(aba.sheetId, r0 - 1, r1, 7, FMT.data), fmtCol(aba.sheetId, r0 - 1, r1, 8, FMT.data)]);
+  } catch (e) {
+    for (const [pid] of ids) await sb.rpc("nf_pacote_planilha_gravar", { p_id: pid, p_planilha_id: null, p_erro: (e as Error).message });
+    throw e;
+  }
+  for (const [pid, id] of ids) await sb.rpc("nf_pacote_planilha_gravar", { p_id: pid, p_planilha_id: id, p_erro: null });
+  return { escritos: ids.map(([, id]) => id), linhas: [r0, r1] };
+}
+
 // ---------- Conciliação ----------
 const abaMes = (d: string) => `${ABREV[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const chaveAba = (t: string) => { const m = t.match(/^(\w{3}) (\d{4})$/); if (!m) return null; const i = ABREV.indexOf(m[1]); return i < 0 ? null : Number(m[2]) * 100 + i + 1; };
@@ -252,12 +299,14 @@ async function resumo(tabs: string[], notas: Nota[], ultima?: Nota) {
 // ---------- Rota ----------
 Deno.serve(async (req) => {
   if ((req.headers.get("x-admin-key") ?? "") !== (await segredo("ADMIN_KEY"))) return json({ erro: "não autorizado" }, 401);
-  const { teste = false, desde = null } = await req.json().catch(() => ({}));
+  const { teste = false, desde = null, so_pacotes = false } = await req.json().catch(() => ({}));
+  if (so_pacotes) { try { return json({ pacotes: await pacotes(teste) }); } catch (e) { return json({ erro: (e as Error).message }, 500); } }
   const { data, error } = await sb.rpc("nf_planilha_fonte", desde ? { p_desde: desde } : {});
   if (error) return json({ erro: error.message }, 500);
   const notas = (data ?? []) as Nota[];
   const out: Record<string, unknown> = { teste, notas_no_periodo: notas.length };
   try { out.fracionadas = await fracionadas(notas, teste); } catch (e) { out.fracionadas = { erro: (e as Error).message }; }
   try { out.conciliacao = await conciliacao(notas, teste); } catch (e) { out.conciliacao = { erro: (e as Error).message }; }
+  try { out.pacotes = await pacotes(teste); } catch (e) { out.pacotes = { erro: (e as Error).message }; }
   return json(out);
 });

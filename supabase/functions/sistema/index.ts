@@ -17,6 +17,9 @@
 //   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp}]}  (whatsapp obrigatório: true/false)
 //   GET  ?acao=nf_atendimentos&paciente_id=
 //   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf}]}  (whatsapp obrigatório)
+//   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
+//   POST ?acao=nf_parcela_alterar {id, data?, valor?}   só parcelas do sistema ainda não emitidas
+//   POST ?acao=nf_parcela_anular  {id}                  marca como anulada (não apaga)
 //   GET  ?acao=estoque
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
 //   POST ?acao=minimo           {produto_id, minimo}
@@ -184,6 +187,34 @@ Deno.serve(async (req) => {
         }));
         if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
         return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
+      }
+
+      case "nf_pacote": {
+        const parcelas = (Array.isArray(corpo.parcelas) ? corpo.parcelas : []).map((x: any) => ({ data: String(x?.data ?? ""), valor: Number(x?.valor) || 0 }));
+        if (!Number(corpo.paciente_id)) return json({ erro: "Escolha a paciente" }, 400);
+        if (!parcelas.length || parcelas.some((x: any) => !DATA.test(x.data) || !(x.valor > 0))) return json({ erro: "Confira data e valor de todas as parcelas" }, 400);
+        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
+        const p = {
+          chave: String(corpo.chave ?? "").slice(0, 60), paciente_id: Number(corpo.paciente_id), atendimento_id: Number(corpo.atendimento_id) || null,
+          tomador: String(corpo.tomador ?? "").trim().slice(0, 120), cpf: String(corpo.cpf ?? "").replace(/\D/g, ""),
+          tipo: corpo.tipo === "imposto" ? "imposto" : "consulta", frequencia: String(corpo.frequencia ?? "Mensal"),
+          recibo: !!corpo.recibo, whatsapp: corpo.whatsapp, obs: String(corpo.obs ?? "").trim().slice(0, 500), parcelas,
+        };
+        const r: any = await rpc("sistema_nf_pacote_criar", { p, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_parcela_alterar": {
+        const id = Number(corpo.id);
+        const data = corpo.data ? String(corpo.data) : null;
+        const valor = corpo.valor == null || corpo.valor === "" ? null : Number(corpo.valor);
+        if (!id || (data && !DATA.test(data)) || (valor != null && !(valor > 0))) return json({ erro: "dados inválidos" }, 400);
+        const r: any = await rpc("sistema_nf_parcela_alterar", { p_id: id, p_data: data, p_valor: valor, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_parcela_anular": {
+        if (!Number(corpo.id)) return json({ erro: "id inválido" }, 400);
+        const r: any = await rpc("sistema_nf_parcela_anular", { p_id: Number(corpo.id), p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
       }
 
       case "estoque": {
