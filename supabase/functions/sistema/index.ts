@@ -10,9 +10,9 @@
 //   GET  ?acao=paciente&id=
 //   GET  ?acao=notas&ate=        pendentes + programadas até a data
 //   GET  ?acao=emitidas&de=&ate=&q=
-//   POST ?acao=nf_aprovar       {itens:[{id, valor?}]}
+//   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp}]}  (whatsapp obrigatório: true/false)
 //   GET  ?acao=nf_atendimentos&paciente_id=
-//   POST ?acao=nf_emitir        {atendimento_id, chave, itens:[{tipo, valor, recibo, nome, cpf}]}
+//   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf}]}  (whatsapp obrigatório)
 //   GET  ?acao=estoque
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
 //   POST ?acao=minimo           {produto_id, minimo}
@@ -45,6 +45,20 @@ async function segredo(nome: string): Promise<string> {
   return (cache[nome] = String(data).trim());
 }
 
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
+}
+
 async function rpc(nome: string, args: Record<string, unknown>) {
   const { data, error } = await sb.rpc(nome, args);
   if (error) throw new Error(error.message);
@@ -66,6 +80,8 @@ Deno.serve(async (req) => {
     const pin = req.headers.get("x-app-pin") ?? "", adm = req.headers.get("x-admin-key") ?? "";
     const okPin = !!pin && pin === (await segredo("APP_PIN"));
     const okAdm = !okPin && !!adm && adm === (await segredo("ADMIN_KEY")); // rotinas e testes internos
+    const bloq = await trava(req, okPin || okAdm);
+    if (bloq) return bloq;
     if (!okPin && !okAdm) return json({ erro: "PIN inválido" }, 401);
     const por = `sistema:${(req.headers.get("x-usuario") ?? "recepção").slice(0, 40)}`;
     const corpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};
@@ -128,8 +144,9 @@ Deno.serve(async (req) => {
       case "nf_aprovar": {
         const itens = (Array.isArray(corpo.itens) ? corpo.itens : [])
           .filter((x: any) => Number(x?.id) > 0)
-          .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor) }));
+          .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor), whatsapp: typeof x.whatsapp === "boolean" ? x.whatsapp : null }));
         if (!itens.length) return json({ erro: "Nenhuma nota" }, 400);
+        if (itens.some((x: any) => x.whatsapp === null)) return json({ erro: "Escolha se cada nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
         return json(await rpc("sistema_nf_aprovar", { p_itens: itens, p_por: por }));
       }
       case "nf_atendimentos": {
@@ -142,7 +159,8 @@ Deno.serve(async (req) => {
           tipo: x?.tipo === "imposto" ? "imposto" : "consulta", valor: Number(x?.valor) || 0, recibo: !!x?.recibo,
           nome: String(x?.nome ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""),
         }));
-        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? "") }));
+        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
+        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
       }
 
       case "estoque": {
@@ -194,3 +212,4 @@ Deno.serve(async (req) => {
     return json({ ok: false, erro: (e as Error).message }, 500);
   }
 });
+

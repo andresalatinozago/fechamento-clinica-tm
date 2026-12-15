@@ -393,12 +393,12 @@ async function fichaPaciente(id) {
 }
 
 // ---------- NOTAS ----------
-const NF = { tab: "pend", mes: null, de: null, ate: null, q: "", pac: null, linhas: null, at: null };
+const NF = { tab: "pend", wa: null, mes: null, de: null, ate: null, q: "", pac: null, linhas: null, at: null };
 const D_CONS = (d) => `Serviço médico prestado no dia ${d}\nConsulta médico dermatológica\nCID 10. L989 CRM: 24.48.67\nDra. Thaíssa Scharth Montenegro`;
 const D_IMP = "Serviço médico prestado\nCRM: 24.48.67\nDra. Thaíssa Scharth Montenegro";
 async function telaNotas() {
   const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Emissão pela Prefeitura · recibo, prontuário e WhatsApp saem sozinhos depois</span><h1>Notas fiscais</h1></div>
+  T.innerHTML = `<div class="top"><div><span class="sub">Emissão pela Prefeitura · recibo, prontuário e planilha saem sozinhos depois; WhatsApp só quando marcado</span><h1>Notas fiscais</h1></div>
     <button class="btn pri" id="nova">+ Emitir nota</button></div>
     <div class="tabs" role="tablist">${[["pend", "Pendentes de emissão"], ["pac", "Pacotes fracionados"], ["emit", "Emitidas"], ["nova", "Emitir nota"]].map(([k, l]) => `<button role="tab" aria-selected="${NF.tab === k}" class="${NF.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div><div id="nf" class="load">Carregando…</div>`;
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { NF.tab = b.dataset.t; telaNotas(); });
@@ -411,22 +411,25 @@ async function nfPendentes() {
   const it = d.pendentes || [];
   $("#nf").outerHTML = `<section class="card" id="nf">${it.length ? `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sub">${it.length} notas pendentes · confira o valor e aprove. A emissão é na Prefeitura, de verdade.</span>
     <button class="btn pri" id="aprovar" disabled>Aprovar e emitir selecionadas</button></div>
-    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Tipo</th><th>Prevista</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
+    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Tipo</th><th>Prevista</th><th class="num">Valor da nota</th><th>WhatsApp automático?</th><th>Situação</th></tr></thead><tbody>
     ${it.map((n) => { const atras = n.prevista_para && n.prevista_para < h; const st = n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Erro: " + (n.erro || ""), "c-err"] : atras ? ["Atrasada", "c-err"] : ["Pendente", "c-warn"];
       return `<tr><td><input type="checkbox" data-sel="${n.id}" aria-label="Selecionar" ${n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? "disabled" : ""}></td>
       <td data-l="Paciente"><b>${esc(n.nome)}</b><div class="sub">${n.fonte === "planilha_nf" ? "Pacote da planilha" : "Fechamento"}${n.atendimento_data ? " de " + ddmm(n.atendimento_data) : ""}${n.parcela ? " · parcela " + esc(n.parcela) : ""}${n.total ? " · total " + brl(n.total) : ""}${n.pago != null && n.fonte === "app" ? " · pagou " + brl(n.pago) : ""}</div></td>
       <td data-l="Tipo">${esc(cap(n.tipo || "consulta"))}</td><td data-l="Prevista">${ddmm(n.prevista_para) || "sem data"}</td>
       <td class="num" data-l="Valor da nota"><input type="text" inputmode="decimal" data-v="${n.id}" value="${n.valor != null ? String(n.valor).replace(".", ",") : ""}" placeholder="definir" style="width:110px;text-align:right"></td>
+      <td data-l="WhatsApp automático?"><select data-wa="${n.id}" aria-label="Enviar no WhatsApp automaticamente"><option value="">Escolher…</option><option value="sim">Sim, enviar</option><option value="nao">Não enviar</option></select></td>
       <td data-l="Situação"><span class="chip ${st[1]}">${esc(st[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota pendente.</p>`}</section>`;
   const bt = $("#aprovar"); if (!bt) return;
   const sel = () => [...document.querySelectorAll("[data-sel]:checked")].map((c) => Number(c.dataset.sel));
   document.querySelectorAll("[data-sel]").forEach((c) => c.onchange = () => { bt.disabled = !sel().length; bt.textContent = sel().length ? `Aprovar e emitir ${sel().length}` : "Aprovar e emitir selecionadas"; });
   bt.onclick = async () => {
     const ids = sel(); const val = (id) => { const s = $(`[data-v="${id}"]`).value.trim().replace(/\./g, "").replace(",", "."); return s === "" ? null : Number(s); };
-    const itens = ids.map((id) => ({ id, valor: val(id) }));
+    const wa = (id) => { const v = $(`[data-wa="${id}"]`).value; return v === "sim" ? true : v === "nao" ? false : null; };
+    const itens = ids.map((id) => ({ id, valor: val(id), whatsapp: wa(id) }));
     if (itens.some((x) => !(x.valor > 0))) { toast("Tem nota selecionada sem valor"); return; }
-    const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${esc(cap(n.tipo || "consulta"))} ${brl(x.valor, true)}</li>`; }).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">Sai com a data de hoje. Recibo, prontuário e WhatsApp vêm depois, sozinhos.</p>`, "Emitir"))) return;
+    if (itens.some((x) => x.whatsapp === null)) { toast("Escolha se cada nota selecionada vai no WhatsApp automaticamente (Sim ou Não)"); return; }
+    const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${esc(cap(n.tipo || "consulta"))} ${brl(x.valor, true)} · ${x.whatsapp ? "vai no WhatsApp" : "<b>sem WhatsApp</b>"}</li>`; }).join("");
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">Sai com a data de hoje. Recibo, prontuário e planilha vêm depois, sozinhos. WhatsApp só nas marcadas com Sim.</p>`, "Emitir"))) return;
     bt.disabled = true;
     try { const r = await api("nf_aprovar", {}, { itens }); toast(`${r.aprovadas} nota(s) enviadas para emissão`); setTimeout(telaNotas, 1500); } catch (e) { toast(e.message); bt.disabled = false; }
   };
@@ -499,6 +502,9 @@ async function nfForm() {
       <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 110px">Valor<input type="text" inputmode="decimal" data-vl="${i}" value="${String(l.valor).replace(".", ",")}"></label>
       <label class="f" style="flex:3 1 220px">Nome completo<input type="text" data-nm="${i}" value="${esc(l.nome)}"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" data-cp="${i}" value="${esc(fmtCpf(l.cpf))}" placeholder="000.000.000-00"></label></div>
       <div class="desc">${esc(l.tipo === "consulta" ? D_CONS(ddmmaa(at.data).replace(/\/(\d\d)$/, "/20$1")) : D_IMP)}</div></div>`).join("")}
+    <div class="nfline"><b>Enviar no WhatsApp automaticamente?</b> <span class="sub">(obrigatório)</span><div class="row" style="margin-top:6px">
+      <button class="btn sm ${NF.wa === true ? "ok" : ""}" data-wa="sim" aria-pressed="${NF.wa === true}">Sim, enviar</button>
+      <button class="btn sm ${NF.wa === false ? "ok" : ""}" data-wa="nao" aria-pressed="${NF.wa === false}">Não enviar</button></div></div>
     <div class="row" style="justify-content:space-between"><button class="btn" id="add">Adicionar +</button>
       <span class="sub" style="font-weight:600;color:${Math.abs(soma - falta) < 0.01 ? "var(--acc2)" : "var(--warn)"}">Notas: ${brl(soma, true)} · falta em nota neste atendimento: ${brl(falta, true)}</span>
       <button class="btn pri" id="emt">Emitir ${NF.linhas.length === 1 ? "1 nota" : NF.linhas.length + " notas"}</button></div>`;
@@ -507,18 +513,20 @@ async function nfForm() {
   document.querySelectorAll("[data-tp]").forEach((b) => b.onclick = () => { ler(); const [i, tp] = b.dataset.tp.split(":"); NF.linhas[i].tipo = tp; NF.linhas[i].recibo = tp === "consulta"; nfForm(); });
   document.querySelectorAll("[data-rc]").forEach((b) => b.onclick = () => { ler(); NF.linhas[b.dataset.rc].recibo = !NF.linhas[b.dataset.rc].recibo; nfForm(); });
   document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { ler(); NF.linhas.splice(Number(b.dataset.rm), 1); nfForm(); });
+  document.querySelectorAll("[data-wa]").forEach((b) => b.onclick = () => { ler(); NF.wa = b.dataset.wa === "sim"; nfForm(); });
   $("#add").onclick = () => { ler(); NF.linhas.push({ tipo: "consulta", recibo: true, valor: 700, nome: p.nome || "", cpf: p.cpf || "" }); nfForm(); };
   $("#emt").onclick = async () => {
     ler();
     const ruim = NF.linhas.find((l) => !(l.valor > 0) || l.cpf.length !== 11 || l.nome.trim().length < 3);
     if (ruim) { toast("Confira valor, nome e CPF (11 números) de todas as notas"); return; }
+    if (typeof NF.wa !== "boolean") { toast("Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)"); return; }
     const lista = NF.linhas.map((l) => `<li>${esc(cap(l.tipo))} ${brl(l.valor, true)} · ${esc(l.nome)}${l.recibo ? " · com recibo" : ""}</li>`).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">Atendimento de ${ddmmaa(at.data)}. Sai com a data de hoje.</p>`, "Emitir"))) return;
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">Atendimento de ${ddmmaa(at.data)}. Sai com a data de hoje. ${NF.wa ? "Vai no WhatsApp do paciente." : "<b>Não vai no WhatsApp.</b>"}</p>`, "Emitir"))) return;
     $("#emt").disabled = true;
     try {
-      const r = await api("nf_emitir", {}, { atendimento_id: NF.at, chave: uuid(), itens: NF.linhas });
+      const r = await api("nf_emitir", {}, { atendimento_id: NF.at, chave: uuid(), whatsapp: NF.wa, itens: NF.linhas });
       toast(r.repetido ? "Já tinha sido enviada" : `${r.aprovadas} nota(s) enviadas para emissão`);
-      NF.linhas = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
+      NF.linhas = null; NF.wa = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
     } catch (e) { toast(e.message); $("#emt").disabled = false; }
   };
 }
