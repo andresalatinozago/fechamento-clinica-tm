@@ -16,7 +16,7 @@
 //   GET  ?acao=emitidas&de=&ate=&q=
 //   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp}]}  (whatsapp obrigatório: true/false)
 //   GET  ?acao=nf_atendimentos&paciente_id=
-//   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf}]}  (whatsapp obrigatório)
+//   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf, data?}]}  data = dia no descritivo (padrão: do atendimento)  (whatsapp obrigatório)
 //   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
 //   POST ?acao=nf_parcela_alterar {id, data?, valor?}   só parcelas do sistema ainda não emitidas
 //   POST ?acao=nf_parcela_anular  {id}                  marca como anulada (não apaga)
@@ -184,6 +184,7 @@ Deno.serve(async (req) => {
         const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).map((x: any) => ({
           tipo: x?.tipo === "imposto" ? "imposto" : "consulta", valor: Number(x?.valor) || 0, recibo: !!x?.recibo,
           nome: String(x?.nome ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""),
+          data: DATA.test(String(x?.data ?? "")) ? String(x.data) : null,
         }));
         if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
         return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
