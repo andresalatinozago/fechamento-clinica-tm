@@ -19,6 +19,7 @@
 //   POST ?acao=nf_emitir        {paciente_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf, data?}]}  data = Data de consulta, obrigatória na consulta  (whatsapp obrigatório)
 //   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
 //   POST ?acao=nf_parcela_alterar {id, data?, valor?}   só parcelas do sistema ainda não emitidas
+//   POST ?acao=nf_parcela_emitir  {id, tipo, data?, valor, whatsapp}  emite já uma parcela programada (sistema ou planilha)
 //   POST ?acao=nf_parcela_anular  {id}                  marca como anulada (não apaga)
 //   GET  ?acao=estoque
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
@@ -216,6 +217,15 @@ Deno.serve(async (req) => {
         const valor = corpo.valor == null || corpo.valor === "" ? null : Number(corpo.valor);
         if (!id || (data && !DATA.test(data)) || (valor != null && !(valor > 0))) return json({ erro: "dados inválidos" }, 400);
         const r: any = await rpc("sistema_nf_parcela_alterar", { p_id: id, p_data: data, p_valor: valor, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_parcela_emitir": {
+        const id = Number(corpo.id); const valor = Number(corpo.valor);
+        const tipo = corpo.tipo === "imposto" || corpo.tipo === "consulta" ? corpo.tipo : null;
+        const data = DATA.test(String(corpo.data ?? "")) ? String(corpo.data) : null;
+        if (!id || !tipo || !(valor > 0)) return json({ erro: "dados inválidos" }, 400);
+        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se a nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
+        const r: any = await rpc("sistema_nf_parcela_emitir", { p_id: id, p_tipo: tipo, p_data: data, p_valor: valor, p_whatsapp: corpo.whatsapp, p_por: por });
         return json(r, r?.ok === false ? 400 : 200);
       }
       case "nf_parcela_anular": {
