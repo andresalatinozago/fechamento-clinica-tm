@@ -14,7 +14,7 @@
 //   GET  ?acao=paciente&id=
 //   GET  ?acao=notas&ate=        pendentes + programadas até a data
 //   GET  ?acao=emitidas&de=&ate=&q=
-//   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp, data?}]}  (whatsapp obrigatório: true/false; data = Data de consulta, obrigatória nas consultas de pacote)
+//   POST ?acao=nf_aprovar       {itens:[{id, valor?, whatsapp, tipo?, data?}]}  (whatsapp obrigatório: true/false; tipo = descritivo consulta|imposto; data = Data de consulta, obrigatória na consulta)
 //   GET  ?acao=nf_atendimentos&paciente_id=
 //   POST ?acao=nf_emitir        {atendimento_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf, data?}]}  data = dia no descritivo (padrão: do atendimento)  (whatsapp obrigatório)
 //   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
@@ -171,6 +171,7 @@ Deno.serve(async (req) => {
         const itens = (Array.isArray(corpo.itens) ? corpo.itens : [])
           .filter((x: any) => Number(x?.id) > 0)
           .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor), whatsapp: typeof x.whatsapp === "boolean" ? x.whatsapp : null,
+            tipo: x.tipo === "imposto" || x.tipo === "consulta" ? x.tipo : null,
             data: DATA.test(String(x.data ?? "")) ? String(x.data) : null }));
         if (!itens.length) return json({ erro: "Nenhuma nota" }, 400);
         if (itens.some((x: any) => x.whatsapp === null)) return json({ erro: "Escolha se cada nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);

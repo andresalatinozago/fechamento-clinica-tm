@@ -85,6 +85,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .pinbox input{text-align:center;font-size:22px;letter-spacing:.3em}
 .ficha{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .nfline{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+[hidden]{display:none!important}
 .seg{display:inline-flex;background:var(--gray);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
 .seg button.on{background:#fff;color:var(--ink);font-weight:700}
@@ -428,30 +429,32 @@ async function nfPendentes() {
   const h = hoje();
   const d = await api("notas", { ate: somaDias(h, 0) });
   const it = d.pendentes || [];
-  $("#nf").outerHTML = `<section class="card" id="nf">${it.length ? `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sub">${it.length} notas pendentes · confira o valor, preencha a Data de consulta das notas de pacote e aprove. A emissão é na Prefeitura, de verdade.</span>
+  $("#nf").outerHTML = `<section class="card" id="nf">${it.length ? `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sub">${it.length} notas pendentes · confira o valor, escolha o descritivo (na consulta, com a Data de consulta) e aprove. A emissão é na Prefeitura, de verdade.</span>
     <span class="row" style="gap:10px">${zapSeg("zp", null)}<button class="btn pri" id="aprovar" disabled>Aprovar e emitir selecionadas</button></span></div>
-    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Tipo</th><th>Prevista</th><th>Data de consulta</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
+    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Descritivo</th><th>Prevista</th><th>Data de consulta</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
     ${it.map((n) => { const atras = n.prevista_para && n.prevista_para < h; const st = n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Erro: " + (n.erro || ""), "c-err"] : atras ? ["Atrasada", "c-err"] : ["Pendente", "c-warn"];
       return `<tr><td><input type="checkbox" data-sel="${n.id}" aria-label="Selecionar" ${n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? "disabled" : ""}></td>
       <td data-l="Paciente"><b>${esc(n.nome)}</b><div class="sub">${n.fonte === "planilha_nf" ? "Pacote da planilha" : n.pacote ? "Pacote do sistema" : "Fechamento"}${n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase() ? " · no nome de " + esc(n.tomador) : ""}${n.atendimento_data ? " de " + ddmm(n.atendimento_data) : ""}${n.parcela ? " · parcela " + esc(n.parcela) : ""}${n.total ? " · total " + brl(n.total) : ""}${n.pago != null && n.fonte === "app" ? " · pagou " + brl(n.pago) : ""}</div></td>
-      <td data-l="Tipo">${esc(cap(n.tipo || "consulta"))}</td><td data-l="Prevista">${ddmm(n.prevista_para) || "sem data"}</td>
-      <td data-l="Data de consulta">${n.pede_data ? `<input type="date" data-dc="${n.id}" max="${h}" value="${esc(n.data_consulta || "")}" aria-label="Data de consulta de ${esc(n.nome)}">` : `<span class="sub">-</span>`}</td>
+      <td data-l="Descritivo"><select data-tp="${n.id}" aria-label="Descritivo de ${esc(n.nome)}">${["consulta", "imposto"].map((t) => `<option value="${t}" ${(n.tipo || "consulta") === t ? "selected" : ""}>${cap(t)}</option>`).join("")}</select></td><td data-l="Prevista">${ddmm(n.prevista_para) || "sem data"}</td>
+      <td data-l="Data de consulta"><input type="date" data-dc="${n.id}" max="${h}" value="${esc(n.data_consulta || "")}" aria-label="Data de consulta de ${esc(n.nome)}" ${n.tipo === "imposto" ? "hidden" : ""}><span class="sub" data-sd="${n.id}" ${n.tipo === "imposto" ? "" : "hidden"}>Sem data</span></td>
       <td class="num" data-l="Valor da nota"><input type="text" inputmode="decimal" data-v="${n.id}" value="${n.valor != null ? String(n.valor).replace(".", ",") : ""}" placeholder="definir" style="width:110px;text-align:right"></td>
       <td data-l="Situação"><span class="chip ${st[1]}">${esc(st[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota pendente.</p>`}</section>`;
   const bt = $("#aprovar"); if (!bt) return;
   let zap = null; zapLiga("zp", (v) => zap = v);
+  const tp = (id) => $(`[data-tp="${id}"]`).value;
+  document.querySelectorAll("[data-tp]").forEach((s) => s.onchange = () => { const imp = s.value === "imposto"; $(`[data-dc="${s.dataset.tp}"]`).hidden = imp; $(`[data-sd="${s.dataset.tp}"]`).hidden = !imp; });
   const sel = () => [...document.querySelectorAll("[data-sel]:checked")].map((c) => Number(c.dataset.sel));
   document.querySelectorAll("[data-sel]").forEach((c) => c.onchange = () => { bt.disabled = !sel().length; bt.textContent = sel().length ? `Aprovar e emitir ${sel().length}` : "Aprovar e emitir selecionadas"; });
   bt.onclick = async () => {
     const ids = sel(); const val = (id) => { const s = $(`[data-v="${id}"]`).value.trim().replace(/\./g, "").replace(",", "."); return s === "" ? null : Number(s); };
     if (zap === null) { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
-    const dc = (id) => $(`[data-dc="${id}"]`)?.value || null;
-    const itens = ids.map((id) => ({ id, valor: val(id), whatsapp: zap, data: dc(id) }));
-    const semData = itens.find((x) => it.find((y) => y.id === x.id).pede_data && (!x.data || x.data > hoje()));
+    const dc = (id) => tp(id) === "consulta" ? $(`[data-dc="${id}"]`).value || null : null;
+    const itens = ids.map((id) => ({ id, valor: val(id), whatsapp: zap, tipo: tp(id), data: dc(id) }));
+    const semData = itens.find((x) => x.tipo === "consulta" && (!x.data || x.data > hoje()));
     if (semData) { toast(`${it.find((y) => y.id === semData.id).nome}: preencha a Data de consulta (não pode ser futura)`); $(`[data-dc="${semData.id}"]`).focus(); return; }
     if (itens.some((x) => !(x.valor > 0))) { toast("Tem nota selecionada sem valor"); return; }
-    const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${esc(cap(n.tipo || "consulta"))} ${brl(x.valor, true)}${x.data ? ` · descritivo com ${dBR(x.data)}` : ""}</li>`; }).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">A nota sai com a data de hoje; o descritivo leva a Data de consulta. Recibo e prontuário vêm depois, sozinhos. WhatsApp automático: <b>${zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
+    const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${brl(x.valor, true)} · descritivo de <b>${x.tipo}</b>${x.data ? `, dia ${dBR(x.data)}` : ", sem data"}</li>`; }).join("");
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">A nota sai com a data de hoje. Recibo (só na consulta) e prontuário vêm depois, sozinhos. WhatsApp automático: <b>${zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
     bt.disabled = true;
     try { const r = await api("nf_aprovar", {}, { itens }); toast(`${r.aprovadas} nota(s) enviadas para emissão`); setTimeout(telaNotas, 1500); } catch (e) { toast(e.message); bt.disabled = false; }
   };
