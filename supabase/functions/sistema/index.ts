@@ -19,7 +19,8 @@
 //   POST ?acao=nf_emitir        {paciente_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf, data?}]}  data = Data de consulta, obrigatória na consulta  (whatsapp obrigatório)
 //   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
 //   POST ?acao=nf_parcela_alterar {id, data?, valor?}   só parcelas do sistema ainda não emitidas
-//   POST ?acao=nf_parcela_emitir  {id, tipo, data?, valor, whatsapp}  emite já uma parcela programada (sistema ou planilha)
+//   POST ?acao=nf_parcela_emitir  {id, tipo, data?, valor, whatsapp, proximas?:[{id, data}]}  emite já uma parcela programada (sistema ou planilha)
+//   POST ?acao=nf_datas           {itens:[{id, data}]}  corrige as datas das parcelas que faltam (sistema ou planilha)
 //   POST ?acao=nf_parcela_anular  {id}                  marca como anulada (não apaga)
 //   GET  ?acao=estoque
 //   POST ?acao=produto          {nome, categoria, unidade, unidade_compra, fator_compra, minimo}
@@ -41,6 +42,7 @@ const CORS = {
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "content-type": "application/json; charset=utf-8" } });
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const datasParcelas = (x: any) => (Array.isArray(x) ? x : []).slice(0, 60).filter((i: any) => Number(i?.id) > 0 && DATA.test(String(i?.data ?? ""))).map((i: any) => ({ id: Number(i.id), data: String(i.data) }));
 const CATS = ["injetaveis", "descartaveis", "anestesicos", "medicamentos", "dermocosmeticos", "insumos", "escritorio"];
 
 const cache: Record<string, string> = {};
@@ -226,6 +228,18 @@ Deno.serve(async (req) => {
         if (!id || !tipo || !(valor > 0)) return json({ erro: "dados inválidos" }, 400);
         if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se a nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
         const r: any = await rpc("sistema_nf_parcela_emitir", { p_id: id, p_tipo: tipo, p_data: data, p_valor: valor, p_whatsapp: corpo.whatsapp, p_por: por });
+        const prox = datasParcelas(corpo.proximas);
+        if (r?.ok !== false && prox.length) {
+          // a nota já foi para emissão: se as datas falharem, avisa sem parecer que a emissão falhou
+          const d: any = await rpc("sistema_nf_datas", { p_itens: prox, p_por: por }).catch((e: any) => ({ ok: false, erro: String(e?.message ?? e) }));
+          if (d?.ok === false) return json({ ...r, aviso: `Nota enviada, mas as próximas datas não mudaram: ${d.erro}` });
+        }
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_datas": {
+        const itens = datasParcelas(corpo.itens);
+        if (!itens.length) return json({ erro: "Nenhuma data para corrigir" }, 400);
+        const r: any = await rpc("sistema_nf_datas", { p_itens: itens, p_por: por });
         return json(r, r?.ok === false ? 400 : 200);
       }
       case "nf_parcela_anular": {
