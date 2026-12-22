@@ -406,14 +406,14 @@ async function fichaPaciente(id) {
     <section class="card"><h2 style="margin-bottom:8px">Notas fiscais</h2>${(d.notas || []).length ? `<table class="t"><tbody>${d.notas.map((n) => `<tr><td>${n.numero ? (n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.numero)}</a>` : esc(n.numero)) : ""}</td><td>${esc(cap(n.tipo || ""))}${n.parcela ? ` ${esc(n.parcela)}` : ""}</td><td>${ddmmaa(n.emitida_em || n.prevista_para)}</td><td class="num">${brl(n.valor)}</td><td><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(n.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nenhuma.</p>`}</section>
     <section class="card"><h2 style="margin-bottom:8px">Agenda (120 dias)</h2>${(d.agenda || []).length ? `<table class="t"><tbody>${d.agenda.map((a) => `<tr><td>${ddmmaa(a.dia)} ${a.hora}</td><td>${esc(a.evento || "")}</td><td><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(a.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nada.</p>`}</section>
   </div>`;
-  $("#emitir").onclick = () => { NF.tab = "nova"; NF.pac = { id, nome: p.nome }; location.hash = "#notas"; };
+  $("#emitir").onclick = () => { NF.tab = "nova"; NF.pac = { id, nome: p.nome }; NF.linhas = null; location.hash = "#notas"; };
 }
 
 // ---------- NOTAS ----------
 const zapSeg = (id, v) => `<span class="row" style="gap:6px;align-items:center"><span class="sub">WhatsApp automático</span><span class="seg" role="group" aria-label="WhatsApp automático" id="${id}"><button type="button" data-z="1" class="${v === true ? "on" : ""}">Sim</button><button type="button" data-z="0" class="${v === false ? "on" : ""}">Não</button></span></span>`;
 function zapLiga(id, set) { document.querySelectorAll(`#${id} [data-z]`).forEach((b) => b.onclick = () => { set(b.dataset.z === "1"); document.querySelectorAll(`#${id} [data-z]`).forEach((x) => x.classList.toggle("on", x === b)); }); }
 const dBR = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
-const NF = { tab: "pend", mes: null, de: null, ate: null, q: "", pac: null, linhas: null, at: null };
+const NF = { tab: "pend", mes: null, de: null, ate: null, q: "", pac: null, linhas: null };
 const D_CONS = (d) => `Serviço médico prestado no dia ${d}\nConsulta médico dermatológica\nCID 10. L989 CRM: 24.48.67\nDra. Thaíssa Scharth Montenegro`;
 const D_IMP = "Serviço médico prestado\nCRM: 24.48.67\nDra. Thaíssa Scharth Montenegro";
 async function telaNotas() {
@@ -602,61 +602,54 @@ async function nfEmitidasLista() {
 async function nfNova() {
   const box = $("#nf"); box.className = ""; box.id = "nf";
   box.innerHTML = `<section class="card" style="max-width:860px;display:flex;flex-direction:column;gap:14px">
-    <div><h2>Emitir nota agora</h2><p class="sub" style="margin:4px 0 0">Igual ao app de fechamento. Escolha a paciente e o atendimento; nome e CPF vêm do cadastro e podem ser trocados (nota no nome de outra pessoa).</p></div>
+    <div><h2>Emitir nota agora</h2><p class="sub" style="margin:4px 0 0">Escolha a paciente; nome e CPF vêm do cadastro e podem ser trocados (nota no nome de outra pessoa).</p></div>
     <label class="f">Paciente<input type="search" id="bp" placeholder="Digite o nome" value="${esc(NF.pac?.nome || "")}" autocomplete="off"></label><div id="sug"></div><div id="form"></div></section>`;
   let t;
   $("#bp").oninput = (e) => { clearTimeout(t); t = setTimeout(async () => {
     const q = e.target.value.trim(); if (q.length < 2) { $("#sug").innerHTML = ""; return; }
     const it = (await api("pacientes", { q })).itens || [];
     $("#sug").innerHTML = it.slice(0, 8).map((p) => `<button class="btn sm" style="margin:0 6px 6px 0" data-pp="${p.id}">${esc(p.nome)}</button>`).join("") || `<span class="sub">Ninguém encontrado</span>`;
-    document.querySelectorAll("[data-pp]").forEach((b) => b.onclick = () => { NF.pac = { id: Number(b.dataset.pp), nome: b.textContent }; NF.linhas = null; NF.at = null; $("#bp").value = b.textContent; $("#sug").innerHTML = ""; nfForm(); });
+    document.querySelectorAll("[data-pp]").forEach((b) => b.onclick = () => { NF.pac = { id: Number(b.dataset.pp), nome: b.textContent }; NF.linhas = null; $("#bp").value = b.textContent; $("#sug").innerHTML = ""; nfForm(); });
   }, 300); };
   if (NF.pac) nfForm();
 }
 async function nfForm() {
-  const f = $("#form"); f.innerHTML = `<p class="load">Carregando atendimentos…</p>`;
+  const f = $("#form"); f.innerHTML = `<p class="load">Carregando…</p>`;
   const d = await api("nf_atendimentos", { paciente_id: NF.pac.id });
-  const p = d.paciente || {}; const ats = d.atendimentos || [];
-  if (!ats.length) { f.innerHTML = `<p class="empty">Essa paciente não tem atendimento lançado. A nota precisa estar ligada a um atendimento.</p>`; return; }
-  if (!NF.at || !ats.find((a) => a.id === NF.at)) NF.at = ats[0].id;
-  const at = ats.find((a) => a.id === NF.at);
-  if (!NF.linhas) { const resto = Math.max(0, Number(at.valor || 0) - Number(at.em_nota || 0)); NF.linhas = [{ tipo: resto > 700 ? "imposto" : "consulta", recibo: resto <= 700, valor: resto || 700, nome: p.nome || "", cpf: p.cpf || "", data: at.data }]; }
-  NF.linhas.forEach((l) => { if (!l.data) l.data = at.data; });
+  const p = d.paciente || {};
+  const nova = () => ({ tipo: "consulta", recibo: true, valor: 700, nome: p.nome || "", cpf: p.cpf || "", data: "" });
+  if (!NF.linhas) NF.linhas = [nova()];
   const soma = NF.linhas.reduce((t, l) => t + (Number(l.valor) || 0), 0);
-  const falta = Math.max(0, Number(at.valor || 0) - Number(at.em_nota || 0));
   const fmtCpf = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
-  f.innerHTML = `<label class="f">Atendimento<select id="sat">${ats.map((a) => `<option value="${a.id}" ${a.id === NF.at ? "selected" : ""}>${ddmmaa(a.data)} · ${esc(cap((a.procedimentos || []).join(", ")) || "sem procedimento")} · pago ${brl(a.valor || 0)}${Number(a.em_nota) ? ` · já em nota ${brl(a.em_nota)}` : ""}</option>`).join("")}</select></label>
-    ${NF.linhas.map((l, i) => `<div class="nfline"><div class="row" style="justify-content:space-between"><b>Nota ${i + 1}</b><div class="row">
+  f.innerHTML = `${NF.linhas.map((l, i) => `<div class="nfline"><div class="row" style="justify-content:space-between"><b>Nota ${i + 1}</b><div class="row">
       <div class="seg" role="group" aria-label="Tipo"><button data-tp="${i}:consulta" class="${l.tipo === "consulta" ? "on" : ""}">Consulta</button><button data-tp="${i}:imposto" class="${l.tipo === "imposto" ? "on" : ""}">Imposto</button></div>
       <button class="btn sm ${l.recibo ? "ok" : ""}" data-rc="${i}" aria-pressed="${l.recibo}">${l.recibo ? "Com recibo" : "Sem recibo"}</button>
       ${NF.linhas.length > 1 ? `<button class="btn sm" data-rm="${i}" aria-label="Remover nota">✕</button>` : ""}</div></div>
       <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 110px">Valor<input type="text" inputmode="decimal" data-vl="${i}" value="${String(l.valor).replace(".", ",")}"></label>
       <label class="f" style="flex:3 1 220px">Nome completo<input type="text" data-nm="${i}" value="${esc(l.nome)}"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" data-cp="${i}" value="${esc(fmtCpf(l.cpf))}" placeholder="000.000.000-00"></label>
-      ${l.tipo === "consulta" ? `<label class="f" style="flex:1 1 150px">Data no descritivo<input type="date" data-dt="${i}" max="${hoje()}" value="${esc(l.data)}"></label>` : ""}</div>
-      <div class="desc" data-ds="${i}">${esc(l.tipo === "consulta" ? D_CONS(dBR(l.data)) : D_IMP)}</div>
-      ${l.tipo === "consulta" && l.data !== at.data ? `<span class="sub" style="color:var(--warn)">Data diferente do atendimento (${ddmmaa(at.data)})</span>` : ""}</div>`).join("")}
+      ${l.tipo === "consulta" ? `<label class="f" style="flex:1 1 150px">Data de consulta<input type="date" data-dt="${i}" max="${hoje()}" value="${esc(l.data)}"></label>` : ""}</div>
+      <div class="desc" data-ds="${i}">${esc(l.tipo === "consulta" ? D_CONS(dBR(l.data) || "__/__/____") : D_IMP)}</div></div>`).join("")}
     <div class="row" style="justify-content:space-between"><button class="btn" id="add">Adicionar +</button>
-      <span class="sub" style="font-weight:600;color:${Math.abs(soma - falta) < 0.01 ? "var(--acc2)" : "var(--warn)"}">Notas: ${brl(soma, true)} · falta em nota neste atendimento: ${brl(falta, true)}</span>
+      <span class="sub" style="font-weight:600">Notas: ${brl(soma, true)}</span>
       <span class="row" style="gap:10px">${zapSeg("zn", NF.zap)}<button class="btn pri" id="emt">Emitir ${NF.linhas.length === 1 ? "1 nota" : NF.linhas.length + " notas"}</button></span></div>`;
   zapLiga("zn", (v) => NF.zap = v);
   const ler = () => NF.linhas.forEach((l, i) => { l.valor = Number(($(`[data-vl="${i}"]`).value || "").trim().replace(/\./g, "").replace(",", ".")) || 0; l.nome = $(`[data-nm="${i}"]`).value; l.cpf = $(`[data-cp="${i}"]`).value.replace(/\D/g, ""); const dt = $(`[data-dt="${i}"]`); if (dt) l.data = dt.value; });
   document.querySelectorAll("[data-dt]").forEach((x) => x.onchange = () => { ler(); nfForm(); });
-  $("#sat").onchange = (e) => { NF.at = Number(e.target.value); NF.linhas = null; nfForm(); };
   document.querySelectorAll("[data-tp]").forEach((b) => b.onclick = () => { ler(); const [i, tp] = b.dataset.tp.split(":"); NF.linhas[i].tipo = tp; NF.linhas[i].recibo = tp === "consulta"; nfForm(); });
   document.querySelectorAll("[data-rc]").forEach((b) => b.onclick = () => { ler(); NF.linhas[b.dataset.rc].recibo = !NF.linhas[b.dataset.rc].recibo; nfForm(); });
   document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { ler(); NF.linhas.splice(Number(b.dataset.rm), 1); nfForm(); });
-  $("#add").onclick = () => { ler(); NF.linhas.push({ tipo: "consulta", recibo: true, valor: 700, nome: p.nome || "", cpf: p.cpf || "", data: at.data }); nfForm(); };
+  $("#add").onclick = () => { ler(); NF.linhas.push(nova()); nfForm(); };
   $("#emt").onclick = async () => {
     ler();
     const ruim = NF.linhas.find((l) => !(l.valor > 0) || l.cpf.length !== 11 || l.nome.trim().length < 3);
     if (ruim) { toast("Confira valor, nome e CPF (11 números) de todas as notas"); return; }
-    if (NF.linhas.some((l) => l.tipo === "consulta" && (!l.data || l.data > hoje()))) { toast("Confira a data no descritivo: não pode ser vazia nem futura"); return; }
+    if (NF.linhas.some((l) => l.tipo === "consulta" && (!l.data || l.data > hoje()))) { toast("Preencha a Data de consulta (não pode ser futura)"); return; }
     if (typeof NF.zap !== "boolean") { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
     const lista = NF.linhas.map((l) => `<li>${esc(cap(l.tipo))} ${brl(l.valor, true)} · ${esc(l.nome)}${l.tipo === "consulta" ? ` · descritivo com ${dBR(l.data)}` : ""}${l.recibo ? " · com recibo" : ""}</li>`).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">Atendimento de ${ddmmaa(at.data)}. A nota sai com a data de hoje; o descritivo leva a data indicada. WhatsApp automático: <b>${NF.zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
+    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">A nota sai com a data de hoje; o descritivo leva a Data de consulta. WhatsApp automático: <b>${NF.zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
     $("#emt").disabled = true;
     try {
-      const r = await api("nf_emitir", {}, { atendimento_id: NF.at, chave: uuid(), whatsapp: NF.zap, itens: NF.linhas.map((l) => ({ ...l, data: l.tipo === "consulta" ? l.data : null })) });
+      const r = await api("nf_emitir", {}, { paciente_id: NF.pac.id, chave: uuid(), whatsapp: NF.zap, itens: NF.linhas.map((l) => ({ ...l, data: l.tipo === "consulta" ? l.data : null })) });
       toast(r.repetido ? "Já tinha sido enviada" : `${r.aprovadas} nota(s) enviadas para emissão`);
       NF.linhas = null; NF.zap = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
     } catch (e) { toast(e.message); $("#emt").disabled = false; }
