@@ -413,7 +413,7 @@ async function fichaPaciente(id) {
 const zapSeg = (id, v) => `<span class="row" style="gap:6px;align-items:center"><span class="sub">WhatsApp automático</span><span class="seg" role="group" aria-label="WhatsApp automático" id="${id}"><button type="button" data-z="1" class="${v === true ? "on" : ""}">Sim</button><button type="button" data-z="0" class="${v === false ? "on" : ""}">Não</button></span></span>`;
 function zapLiga(id, set) { document.querySelectorAll(`#${id} [data-z]`).forEach((b) => b.onclick = () => { set(b.dataset.z === "1"); document.querySelectorAll(`#${id} [data-z]`).forEach((x) => x.classList.toggle("on", x === b)); }); }
 const dBR = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
-const NF = { tab: "pend", mes: null, de: null, ate: null, q: "", pac: null, linhas: null };
+const NF = { tab: "pend", visao: "pacotes", pq: "", psit: "abertos", mes: null, de: null, ate: null, q: "", pac: null, linhas: null };
 const D_CONS = (d) => `Serviço médico prestado no dia ${d}\nConsulta médico dermatológica\nCID 10. L989 CRM: 24.48.67\nDra. Thaíssa Scharth Montenegro`;
 const D_IMP = "Serviço médico prestado\nCRM: 24.48.67\nDra. Thaíssa Scharth Montenegro";
 async function telaNotas() {
@@ -421,7 +421,7 @@ async function telaNotas() {
   T.innerHTML = `<div class="top"><div><span class="sub">Emissão pela Prefeitura · recibo, prontuário e WhatsApp saem sozinhos depois</span><h1>Notas fiscais</h1></div>
     <button class="btn pri" id="nova">+ Emitir nota</button></div>
     <div class="tabs" role="tablist">${[["pend", "Pendentes de emissão"], ["pac", "Pacotes fracionados"], ["emit", "Emitidas"], ["nova", "Emitir nota"]].map(([k, l]) => `<button role="tab" aria-selected="${NF.tab === k}" class="${NF.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div><div id="nf" class="load">Carregando…</div>`;
-  document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { NF.tab = b.dataset.t; NF.prog = null; telaNotas(); });
+  document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { NF.tab = b.dataset.t; NF.prog = null; NF.edit = null; telaNotas(); });
   $("#nova").onclick = () => { NF.tab = "nova"; telaNotas(); };
   try { await ({ pend: nfPendentes, pac: nfPacotes, emit: nfEmitidas, nova: nfNova })[NF.tab](); } catch (e) { const x = $("#nf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -431,14 +431,16 @@ async function nfPendentes() {
   const it = d.pendentes || [];
   $("#nf").outerHTML = `<section class="card" id="nf">${it.length ? `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="sub">${it.length} notas pendentes · confira o valor, escolha o descritivo (na consulta, com a Data de consulta) e aprove. A emissão é na Prefeitura, de verdade.</span>
     <span class="row" style="gap:10px">${zapSeg("zp", null)}<button class="btn pri" id="aprovar" disabled>Aprovar e emitir selecionadas</button></span></div>
-    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Descritivo</th><th>Prevista</th><th>Data de consulta</th><th class="num">Valor da nota</th><th>Situação</th></tr></thead><tbody>
+    <div class="tw"><table class="t cards"><thead><tr><th></th><th>Paciente</th><th>Descritivo</th><th>Prevista</th><th>Data de consulta</th><th class="num">Valor da nota</th><th>Situação</th><th></th></tr></thead><tbody>
     ${it.map((n) => { const atras = n.prevista_para && n.prevista_para < h; const st = n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Erro: " + (n.erro || ""), "c-err"] : atras ? ["Atrasada", "c-err"] : ["Pendente", "c-warn"];
       return `<tr><td><input type="checkbox" data-sel="${n.id}" aria-label="Selecionar" ${n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? "disabled" : ""}></td>
       <td data-l="Paciente"><b>${esc(n.nome)}</b><div class="sub">${n.fonte === "planilha_nf" ? "Pacote da planilha" : n.pacote ? "Pacote do sistema" : "Fechamento"}${n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase() ? " · no nome de " + esc(n.tomador) : ""}${n.atendimento_data ? " de " + ddmm(n.atendimento_data) : ""}${n.parcela ? " · parcela " + esc(n.parcela) : ""}${n.total ? " · total " + brl(n.total) : ""}${n.pago != null && n.fonte === "app" ? " · pagou " + brl(n.pago) : ""}</div></td>
       <td data-l="Descritivo"><select data-tp="${n.id}" aria-label="Descritivo de ${esc(n.nome)}">${["consulta", "imposto"].map((t) => `<option value="${t}" ${(n.tipo || "consulta") === t ? "selected" : ""}>${cap(t)}</option>`).join("")}</select></td><td data-l="Prevista">${ddmm(n.prevista_para) || "sem data"}</td>
       <td data-l="Data de consulta"><input type="date" data-dc="${n.id}" max="${h}" value="${esc(n.data_consulta || "")}" aria-label="Data de consulta de ${esc(n.nome)}" ${n.tipo === "imposto" ? "hidden" : ""}><span class="sub" data-sd="${n.id}" ${n.tipo === "imposto" ? "" : "hidden"}>Sem data</span></td>
       <td class="num" data-l="Valor da nota"><input type="text" inputmode="decimal" data-v="${n.id}" value="${n.valor != null ? String(n.valor).replace(".", ",") : ""}" placeholder="definir" style="width:110px;text-align:right"></td>
-      <td data-l="Situação"><span class="chip ${st[1]}">${esc(st[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota pendente.</p>`}</section>`;
+      <td data-l="Situação"><span class="chip ${st[1]}">${esc(st[0])}</span></td>
+      <td data-l="">${n.emissao_status === "aprovada" || n.emissao_status === "enviando" ? "" : `<button class="btn sm" data-tira="${n.id}">Tirar</button>`}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhuma nota pendente.</p>`}</section>`;
+  document.querySelectorAll("[data-tira]").forEach((b) => b.onclick = async () => { if (await nfTirar(it.find((x) => x.id === Number(b.dataset.tira)))) telaNotas(); });
   const bt = $("#aprovar"); if (!bt) return;
   let zap = null; zapLiga("zp", (v) => zap = v);
   const tp = (id) => $(`[data-tp="${id}"]`).value;
@@ -459,8 +461,16 @@ async function nfPendentes() {
     try { const r = await api("nf_aprovar", {}, { itens }); toast(`${r.aprovadas} nota(s) enviadas para emissão`); setTimeout(telaNotas, 1500); } catch (e) { toast(e.message); bt.disabled = false; }
   };
 }
+const outroNome = (n) => n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase();
+// Tira do sistema uma nota ainda não emitida. Não mexe em nota já emitida na Prefeitura.
+async function nfTirar(n) {
+  if (!(await confirmar("Tirar esta nota do sistema?", `<p><b>${esc(n.nome)}</b>${outroNome(n) ? ` · no nome de ${esc(n.tomador)}` : ""}<br>${n.parcela ? `Nota ${esc(n.parcela)} · ` : ""}${brl(n.valor, true) || "sem valor"}${n.prevista_para ? ` · ${ddmmaa(n.prevista_para)}` : ""}</p><p class="sub">Ela sai da lista e não será emitida. As outras notas do pacote continuam. Notas já emitidas não mudam.</p>`, "Tirar nota"))) return false;
+  try { await api("nf_parcela_anular", {}, { id: n.id }); toast("Nota tirada do sistema"); return true; } catch (e) { toast(e.message); return false; }
+}
 async function nfPacotes() {
   if (NF.prog) return nfProgramar();
+  if (NF.edit) return nfEditarPacote();
+  if (NF.visao !== "mes") return nfListaPacotes();
   const h = hoje(); const ate = somaDias(h, 730);
   const d = await api("notas", { ate });
   const it = d.programadas || [];
@@ -468,14 +478,14 @@ async function nfPacotes() {
   if (!NF.mes || !meses.includes(NF.mes)) NF.mes = meses[0];
   const NOME = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const v = it.filter((n) => n.prevista_para.startsWith(NF.mes || ""));
-  $("#nf").outerHTML = `<div id="nf" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><span class="sub">No dia, a parcela vira pendente sozinha e só sai depois de aprovada em Pendentes. Para não esperar a data, use Emitir agora. Para corrigir as datas do pacote, use Datas.</span><button class="btn pri" id="prog">+ Programar notas</button></div>
+  $("#nf").outerHTML = `<div id="nf" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><span class="sub">No dia, a parcela vira pendente sozinha e só sai depois de aprovada em Pendentes. Para não esperar a data, use Emitir agora. Para corrigir as datas do pacote, use Datas.</span><button class="btn pri" id="prog">+ Programar notas</button></div>${nfVisao()}
     <div class="row">${meses.map((m) => `<button class="pill ${m === NF.mes ? "on" : ""}" data-m="${m}">${NOME[Number(m.slice(5))]} ${m.slice(2, 4)} (${it.filter((n) => n.prevista_para.startsWith(m)).length})</button>`).join("")}</div>
     <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nome</th><th>Emitir NFS em</th><th class="num">Valor total</th><th>Parcela</th><th class="num">Valor da nota</th><th>Situação</th><th></th></tr></thead><tbody>
     ${v.map((n) => { const dias = Math.round((Date.parse(n.prevista_para) - Date.parse(h)) / 864e5); return `<tr${dias <= 7 ? ` style="background:#FFFBF4"` : ""}><td data-l="Nome"><b>${esc(n.nome)}</b>${n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase() ? `<div class="sub">Nota no nome de ${esc(n.tomador)}</div>` : ""}${n.obs ? `<div class="sub">${esc(n.obs)}</div>` : ""}</td><td data-l="Emitir NFS em">${ddmm(n.prevista_para)}</td><td class="num" data-l="Valor total">${brl(n.total)}</td>
       <td data-l="Parcela">${esc(n.parcela || "")}</td><td class="num" data-l="Valor da nota"><b>${brl(n.valor)}</b></td><td data-l="Situação"><span class="chip ${dias <= 7 ? "c-warn" : "c-info"}">${dias <= 7 ? (dias <= 0 ? "Hoje" : `Em ${dias} dia${dias > 1 ? "s" : ""}`) : "Programada"}</span></td>
-      <td data-l=""><span class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><button class="btn sm ok" data-em="${n.id}">Emitir agora</button><button class="btn sm" data-dts="${n.id}">Datas</button>${n.editavel ? `<button class="btn sm" data-alt="${n.id}">Alterar</button><button class="btn sm" data-anu="${n.id}">Cancelar</button>` : `<span class="sub">Da planilha</span>`}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada programado.</p>`}</section></div>`;
+      <td data-l=""><span class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><button class="btn sm ok" data-em="${n.id}">Emitir agora</button><button class="btn sm" data-dts="${n.id}">Datas</button><button class="btn sm" data-alt="${n.id}">Alterar</button><button class="btn sm" data-anu="${n.id}">Tirar</button>${n.pacote ? `<button class="btn sm" data-ped="${esc(n.pacote)}">Pacote</button>` : ""}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada programado.</p>`}</section></div>`;
   document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { NF.mes = b.dataset.m; telaNotas(); });
-  $("#prog").onclick = () => { NF.prog = { tipo: "consulta", recibo: true, freq: "", n: "", primeira: "", parcelas: [], zap: null, obs: "", at: "" }; telaNotas(); };
+  nfLigaPacotes();
   document.querySelectorAll("[data-em]").forEach((b) => b.onclick = () => nfEmitirParcela(v.find((x) => x.id === Number(b.dataset.em)), it));
   document.querySelectorAll("[data-dts]").forEach((b) => b.onclick = () => nfDatasPacote(v.find((x) => x.id === Number(b.dataset.dts)), it));
   document.querySelectorAll("[data-alt]").forEach((b) => b.onclick = async () => {
@@ -485,11 +495,105 @@ async function nfPacotes() {
     const valor = Number(String(r.valor).trim().replace(/\./g, "").replace(",", "."));
     try { await api("nf_parcela_alterar", {}, { id: n.id, data: r.data || null, valor: valor > 0 ? valor : null }); toast("Parcela alterada"); telaNotas(); } catch (e) { toast(e.message); }
   });
-  document.querySelectorAll("[data-anu]").forEach((b) => b.onclick = async () => {
-    const n = v.find((x) => x.id === Number(b.dataset.anu));
-    if (!(await confirmar("Cancelar esta parcela?", `<p>${esc(n.nome)} · parcela ${esc(n.parcela || "")} · ${brl(n.valor)} em ${ddmm(n.prevista_para)}</p><p class="sub">Ela não será emitida. Fica no histórico como cancelada.</p>`, "Cancelar parcela"))) return;
-    try { await api("nf_parcela_anular", {}, { id: n.id }); toast("Parcela cancelada"); telaNotas(); } catch (e) { toast(e.message); }
+  document.querySelectorAll("[data-anu]").forEach((b) => b.onclick = async () => { if (await nfTirar(v.find((x) => x.id === Number(b.dataset.anu)))) telaNotas(); });
+}
+// ---- todos os pacotes ----
+const nfVisao = () => `<div class="seg" role="group" aria-label="Ver" style="align-self:flex-start"><button type="button" data-vis="pacotes" class="${NF.visao !== "mes" ? "on" : ""}">Todos os pacotes</button><button type="button" data-vis="mes" class="${NF.visao === "mes" ? "on" : ""}">Por mês</button></div>`;
+const pessoaNova = (tomador = "", cpf = "") => ({ tomador, cpf, n: "", freq: "", primeira: "", parcelas: [] });
+function nfLigaPacotes() {
+  document.querySelectorAll("[data-vis]").forEach((b) => b.onclick = () => { NF.visao = b.dataset.vis; telaNotas(); });
+  $("#prog").onclick = () => { NF.prog = { tipo: "consulta", recibo: true, zap: null, obs: "", at: "", pessoas: [pessoaNova()] }; telaNotas(); };
+  document.querySelectorAll("[data-ped]").forEach((b) => b.onclick = () => { NF.edit = b.dataset.ped; telaNotas(); });
+}
+async function nfListaPacotes() {
+  $("#nf").outerHTML = `<div id="nf" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><span class="sub">Todos os pacotes: do sistema, do fechamento e da planilha. Toque em Ver e editar para mudar data, valor, pessoa, tirar ou acrescentar notas.</span><button class="btn pri" id="prog">+ Programar notas</button></div>${nfVisao()}
+    <div class="row"><input type="search" id="pkq" value="${esc(NF.pq)}" placeholder="Buscar por nome" aria-label="Buscar pacote" style="flex:1 1 200px">${[["abertos", "Em aberto"], ["concluidos", "Concluídos"], ["todos", "Todos"]].map(([k, l]) => `<button class="pill ${NF.psit === k ? "on" : ""}" data-sit="${k}">${l}</button>`).join("")}</div>
+    <section class="card" id="pkl"><p class="sub">Carregando…</p></section></div>`;
+  let vez = 0;
+  const lista = async () => {
+    const eu = ++vez; let it;
+    try { it = (await api("nf_pacotes", { q: NF.pq, sit: NF.psit })).itens || []; } catch (e) { if (eu === vez && $("#pkl")) $("#pkl").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    if (eu !== vez || !$("#pkl")) return;
+    $("#pkl").innerHTML = it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Notas</th><th>Próxima</th><th class="num">Falta emitir</th><th class="num">Total</th><th></th></tr></thead><tbody>${it.map((k) => {
+      const ps = k.pessoas || []; const outra = ps.length > 1 || (ps[0] && ps[0].toLowerCase() !== String(k.paciente || "").toLowerCase());
+      return `<tr><td data-l="Paciente"><b>${esc(k.paciente)}</b><div class="sub">${outra ? `Notas no nome de ${esc(ps.join(" e "))} · ` : ""}${esc(k.origem)}</div></td>
+      <td data-l="Notas">${k.faltam ? `<span class="chip ${k.pendentes ? "c-warn" : "c-info"}">Faltam ${k.faltam} de ${k.notas}</span>` : `<span class="chip c-ok">${k.notas} concluídas</span>`}</td>
+      <td data-l="Próxima">${k.proxima ? ddmmaa(k.proxima) : ""}</td><td class="num" data-l="Falta emitir">${k.faltam ? brl(k.falta_valor) : ""}</td><td class="num" data-l="Total"><b>${brl(k.total)}</b></td>
+      <td data-l=""><button class="btn sm" data-ped="${esc(k.pacote)}">Ver e editar</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhum pacote encontrado.</p>`;
+    nfLigaPacotes();
+  };
+  nfLigaPacotes(); let t;
+  $("#pkq").oninput = (e) => { NF.pq = e.target.value; clearTimeout(t); t = setTimeout(lista, 300); };
+  document.querySelectorAll("[data-sit]").forEach((b) => b.onclick = () => { NF.psit = b.dataset.sit; document.querySelectorAll("[data-sit]").forEach((x) => x.classList.toggle("on", x === b)); lista(); });
+  await lista();
+}
+// ---- ver e editar um pacote ----
+const lerValor = (x) => Number(String(x ?? "").trim().replace(/\./g, "").replace(",", ".")) || 0;
+const fmtCpf = (c) => String(c || "").replace(/\D/g, "").replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+const valorTxt = (v) => v ? String(v).replace(".", ",") : "";
+async function nfEditarPacote() {
+  const d = await api("nf_pacote_ver", { pacote: NF.edit });
+  const box = $("#nf"); box.className = "";
+  const chave = uuid(); const gs = [];
+  (d.notas || []).forEach((n) => {
+    const k = `${n.cpf}|${String(n.pessoa).toLowerCase()}`; let g = gs.find((x) => x.k === k);
+    if (!g) gs.push(g = { k, nome: n.pessoa, cpf: n.cpf, nome0: n.pessoa, cpf0: n.cpf, notas: [] });
+    g.notas.push({ ...n, data0: n.data, valor0: Number(n.valor) || 0, tipo0: n.tipo, valor: Number(n.valor) || 0 });
   });
+  const sit = (n) => n.tirar ? ["Vai sair", "c-err"] : !n.id ? ["Nova", "c-ok"] : n.status === "anulada" ? ["Tirada", "c-gray"] : n.status === "pendente" ? (n.editavel ? ["Pendente", "c-warn"] : ["Emitindo…", "c-info"]) : n.status === "programada" ? ["Programada", "c-info"] : n.status === "cancelada" ? ["Cancelada", "c-err"] : [`Emitida${n.numero ? ` · ${n.numero}` : ""}`, "c-ok"];
+  const viva = (n) => !n.tirar && n.status !== "anulada";
+  const ler = () => gs.forEach((g, i) => {
+    if ($(`[data-gn="${i}"]`)) { g.nome = $(`[data-gn="${i}"]`).value; g.cpf = $(`[data-gc="${i}"]`).value.replace(/\D/g, ""); }
+    g.notas.forEach((n, k) => { const q = (a) => $(`[data-${a}="${i}-${k}"]`); if (q("nd")) { n.data = q("nd").value; n.valor = lerValor(q("nv").value); n.tipo = q("nt").value; } });
+  });
+  const desenha = () => {
+    const vivas = gs.flatMap((g) => g.notas.filter(viva));
+    box.innerHTML = `<section class="card" style="max-width:920px;display:flex;flex-direction:column;gap:16px">
+    <div class="row" style="justify-content:space-between"><div><h2>Pacote de ${esc(d.paciente)}</h2><p class="sub" style="margin:4px 0 0">Nada é emitido aqui. Notas já emitidas não mudam. A planilha NFs Fracionadas não é alterada por esta tela.</p></div><button class="btn sm" id="pkv">Voltar</button></div>
+    ${gs.map((g, i) => { const edita = !g.notas.length || g.notas.some((n) => !n.id || n.editavel);
+      return `<div style="border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div class="row" style="align-items:flex-end">${edita ? `<label class="f" style="flex:3 1 220px">Notas no nome de<input type="text" data-gn="${i}" value="${esc(g.nome)}"></label><label class="f" style="flex:2 1 140px">CPF<input type="text" inputmode="numeric" data-gc="${i}" value="${esc(fmtCpf(g.cpf))}" placeholder="000.000.000-00"></label>${g.nova ? `<button class="btn sm" data-gx="${i}">Tirar pessoa</button>` : ""}` : `<b>${esc(g.nome)}</b><span class="sub">${esc(fmtCpf(g.cpf))}</span>`}</div>
+      ${g.notas.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Nota</th><th>Data</th><th class="num">Valor</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody>${g.notas.map((n, k) => { const ed = (!n.id || n.editavel) && !n.tirar, s = sit(n);
+        return `<tr style="${viva(n) ? "" : "opacity:.6"}"><td data-l="Nota">${n.id ? esc(n.parcela || "") : "Nova"}</td>
+        <td data-l="Data">${ed ? `<input type="date" data-nd="${i}-${k}" value="${esc(n.data || "")}" aria-label="Data">` : ddmmaa(n.emitida_em || n.data)}</td>
+        <td class="num" data-l="Valor">${ed ? `<input type="text" inputmode="decimal" data-nv="${i}-${k}" value="${valorTxt(n.valor)}" placeholder="0,00" aria-label="Valor" style="width:110px;text-align:right">` : brl(n.valor, true)}</td>
+        <td data-l="Tipo">${ed ? `<select data-nt="${i}-${k}" aria-label="Tipo">${["consulta", "imposto"].map((t) => `<option value="${t}" ${n.tipo === t ? "selected" : ""}>${cap(t)}</option>`).join("")}</select>` : esc(cap(n.tipo))}</td>
+        <td data-l="Situação">${n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">` : ""}<span class="chip ${s[1]}">${esc(s[0])}</span>${n.link ? "</a>" : ""}</td>
+        <td data-l="">${!n.id || n.editavel ? `<button class="btn sm" data-nx="${i}-${k}">${n.tirar ? "Desfazer" : "Tirar"}</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
+      <button class="btn sm" data-gm="${i}" style="align-self:flex-start">+ Nota para ${esc(String(g.nome || "essa pessoa").trim().split(" ")[0])}</button></div>`; }).join("")}
+    <button class="btn" id="pkp" style="align-self:flex-start">+ Adicionar pessoa</button>
+    <span class="sub" style="font-weight:600">Soma das notas do pacote: <span id="pkt">${brl(vivas.reduce((t, n) => t + (Number(n.valor) || 0), 0), true)}</span></span>
+    <div class="row" style="justify-content:flex-end"><button class="btn pri" id="pks">Salvar alterações</button></div></section>`;
+    const re = (f) => () => { ler(); f(); desenha(); };
+    $("#pkv").onclick = async () => { ler(); if (mudou().length && !(await confirmar("Sair sem salvar?", "<p>As alterações deste pacote vão se perder.</p>", "Sair sem salvar"))) return; NF.edit = null; telaNotas(); };
+    $("#pkp").onclick = re(() => gs.push({ nova: true, nome: "", cpf: "", nome0: null, cpf0: null, notas: [{ data: "", valor: 0, tipo: gs[0]?.notas[0]?.tipo || "consulta" }] }));
+    box.querySelectorAll("[data-gm]").forEach((b) => b.onclick = re(() => { const g = gs[b.dataset.gm]; g.notas.push({ data: "", valor: 0, tipo: g.notas.at(-1)?.tipo || "consulta" }); }));
+    box.querySelectorAll("[data-gx]").forEach((b) => b.onclick = re(() => gs.splice(Number(b.dataset.gx), 1)));
+    box.querySelectorAll("[data-nx]").forEach((b) => b.onclick = re(() => { const [i, k] = b.dataset.nx.split("-").map(Number); const n = gs[i].notas[k]; if (n.id) n.tirar = !n.tirar; else gs[i].notas.splice(k, 1); }));
+    // só atualiza a soma: redesenhar aqui faria perder o toque no botão seguinte
+    box.querySelectorAll("[data-nv]").forEach((x) => x.oninput = () => { ler(); $("#pkt").textContent = brl(gs.flatMap((g) => g.notas.filter(viva)).reduce((t, n) => t + (Number(n.valor) || 0), 0), true); });
+    $("#pks").onclick = salvar;
+  };
+  // só o que mudou vai para o servidor
+  const mudou = () => gs.flatMap((g) => { const outro = g.nome.trim() !== String(g.nome0 ?? "").trim() || g.cpf !== g.cpf0;
+    return g.notas.flatMap((n) => {
+      if (n.id && !n.editavel) return [];
+      if (n.tirar) return [{ id: n.id, tirar: true, _n: n, _g: g }];
+      if (n.id && !outro && n.data === n.data0 && n.valor === n.valor0 && n.tipo === n.tipo0) return [];
+      return [{ ...(n.id ? { id: n.id } : {}), data: n.data, valor: n.valor, tipo: n.tipo, ...(outro || !n.id ? { tomador: g.nome.trim(), cpf: g.cpf } : {}), _n: n, _g: g }];
+    }); });
+  const salvar = async () => {
+    ler(); const m = mudou(); if (!m.length) { toast("Nada mudou"); return; }
+    for (const x of m) { if (x.tirar) continue;
+      if (x.tomador !== undefined && (x.tomador.length < 3 || ![11, 14].includes(x.cpf.length))) { toast(`Confira o nome e o CPF (11 números) de ${x.tomador || "quem recebe a nota"}`); return; }
+      if (!x.data || (x.data < hoje() && x.data !== x._n.data0)) { toast(`${x._g.nome}: tem nota com data vazia ou no passado`); return; }
+      if (!(x.valor > 0)) { toast(`${x._g.nome}: tem nota sem valor`); return; } }
+    const li = m.map((x) => `<li>${esc(x._g.nome)} · ${x.tirar ? `<b>tirar</b> ${brl(x._n.valor0, true)}${x._n.data0 ? ` de ${ddmmaa(x._n.data0)}` : ""}` : `${x.id ? "" : "<b>nova</b> · "}${ddmmaa(x.data)} · ${brl(x.valor, true)} · ${x.tipo}`}</li>`).join("");
+    if (!(await confirmar("Salvar alterações do pacote?", `<ul>${li}</ul><p class="sub">Nada é emitido agora. Nota com data de hoje entra em Pendentes.</p>`, "Salvar"))) return;
+    $("#pks").disabled = true;
+    try { await api("nf_pacote_editar", {}, { pacote: NF.edit, chave, itens: m.map(({ _n, _g, ...x }) => x) }); toast("Pacote atualizado"); NF.edit = null; telaNotas(); } catch (e) { toast(e.message); if ($("#pks")) $("#pks").disabled = false; }
+  };
+  desenha();
 }
 // ---- datas das próximas parcelas do mesmo pacote ----
 const nfK = (n) => Number(String(n.parcela || "").split("/")[0]) || 0;
@@ -576,37 +680,43 @@ function nfDatas(primeira, n, freq) {
   return out;
 }
 // Só abre as linhas com as datas da frequência escolhida. Valor nunca é sugerido: quem programa digita (pedido do André, 22/12/2026).
-function nfGerar() {
-  const P = NF.prog; const antes = P.parcelas;
-  P.parcelas = nfDatas(P.primeira, Number(P.n), P.freq).map((d, k) => ({ data: d, valor: antes[k]?.valor || "" }));
+function nfGerar(g) {
+  const antes = g.parcelas;
+  g.parcelas = nfDatas(g.primeira, Number(g.n), g.freq).map((d, k) => ({ data: d, valor: antes[k]?.valor || "" }));
 }
 async function nfProgramar() {
   const P = NF.prog; const box = $("#nf"); box.className = ""; box.id = "nf";
-  const num = (x) => Number(String(x ?? "").trim().replace(/\./g, "").replace(",", ".")) || 0;
-  const fmtCpf = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  const somaDe = (g) => g.parcelas.reduce((t, x) => t + (Number(x.valor) || 0), 0);
   const desenha = () => {
-    const soma = P.parcelas.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+    const qtd = P.pessoas.reduce((t, g) => t + g.parcelas.length, 0), varias = P.pessoas.length > 1;
     box.innerHTML = `<section class="card" style="max-width:860px;display:flex;flex-direction:column;gap:14px">
-    <div class="row" style="justify-content:space-between"><div><h2>Programar notas</h2><p class="sub" style="margin:4px 0 0">Cada parcela fica programada e vira pendente no dia. Nada é emitido agora. A nota sai com a data do dia em que for aprovada.</p></div><button class="btn sm" id="volta">Voltar</button></div>
+    <div class="row" style="justify-content:space-between"><div><h2>Programar notas</h2><p class="sub" style="margin:4px 0 0">Cada nota fica programada e vira pendente no dia. Nada é emitido agora. A nota sai com a data do dia em que for aprovada.</p></div><button class="btn sm" id="volta">Voltar</button></div>
     <label class="f">Paciente<input type="search" id="pp" placeholder="Digite o nome" value="${esc(P.pac?.nome || "")}" autocomplete="off"></label><div id="psug"></div>
     ${P.pac ? `${P.ats?.length ? `<label class="f">Atendimento (opcional)<select id="pat"><option value="">Não ligar a um atendimento</option>${P.ats.map((a) => `<option value="${a.id}" ${String(a.id) === String(P.at) ? "selected" : ""}>${ddmmaa(a.data)} · ${esc(cap((a.procedimentos || []).join(", ")) || "sem procedimento")}${ADM() ? ` · pago ${brl(a.valor || 0)}` : ""}</option>`).join("")}</select></label>` : ""}
-    <div class="row" style="align-items:flex-end"><label class="f" style="flex:3 1 240px">Nota no nome de<input type="text" id="ptom" value="${esc(P.tomador || "")}"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" id="pcpf" value="${esc(fmtCpf(P.cpf))}" placeholder="000.000.000-00"></label></div>
     <div class="row" style="align-items:center"><div class="seg" role="group" aria-label="Tipo"><button type="button" data-pt="consulta" class="${P.tipo === "consulta" ? "on" : ""}">Consulta</button><button type="button" data-pt="imposto" class="${P.tipo === "imposto" ? "on" : ""}">Imposto</button></div>
       <button type="button" class="btn sm ${P.recibo ? "ok" : ""}" id="prec" aria-pressed="${P.recibo}">${P.recibo ? "Com recibo" : "Sem recibo"}</button>${zapSeg("pz", P.zap)}</div>
-    <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 90px">Nº de notas<input type="number" min="1" max="36" id="pn" value="${P.n}"></label>
-      <label class="f" style="flex:1 1 130px">Frequência<select id="pfr"><option value="">Escolha</option>${["Mensal", "30 dias", "15 dias"].map((f) => `<option ${f === P.freq ? "selected" : ""}>${f}</option>`).join("")}</select></label>
-      <label class="f" style="flex:1 1 150px">1ª nota em<input type="date" id="pini" min="${hoje()}" value="${P.primeira}"></label><button class="btn" id="pger">Abrir notas para preencher</button></div>
-    ${P.parcelas.length ? `<div class="tw"><table class="t"><thead><tr><th>Parcela</th><th>Data</th><th class="num">Valor</th></tr></thead><tbody>${P.parcelas.map((x, k) => `<tr><td>${k + 1}/${P.parcelas.length}</td><td><input type="date" data-pd="${k}" min="${hoje()}" value="${x.data}"></td><td class="num"><input type="text" inputmode="decimal" data-pv="${k}" value="${x.valor ? String(x.valor).replace(".", ",") : ""}" placeholder="0,00" style="width:110px;text-align:right"></td></tr>`).join("")}</tbody></table></div>
-    <span class="sub" style="font-weight:600">Soma das notas: ${brl(soma, true)}</span>` : ""}
+    ${P.pessoas.map((g, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px">
+      ${varias ? `<div class="row" style="justify-content:space-between"><b>Pessoa ${i + 1}</b><button type="button" class="btn sm" data-gx="${i}">Tirar pessoa</button></div>` : ""}
+      <div class="row" style="align-items:flex-end"><label class="f" style="flex:3 1 220px">Notas no nome de<input type="text" data-gn="${i}" value="${esc(g.tomador)}" autocomplete="off"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" data-gc="${i}" value="${esc(fmtCpf(g.cpf))}" placeholder="000.000.000-00"></label></div>
+      <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 90px">Nº de notas<input type="number" min="1" max="36" data-gq="${i}" value="${esc(g.n)}"></label>
+        <label class="f" style="flex:1 1 130px">Frequência<select data-gf="${i}"><option value="">Escolha</option>${["Mensal", "30 dias", "15 dias"].map((f) => `<option ${f === g.freq ? "selected" : ""}>${f}</option>`).join("")}</select></label>
+        <label class="f" style="flex:1 1 150px">1ª nota em<input type="date" data-gd="${i}" min="${hoje()}" value="${esc(g.primeira)}"></label><button type="button" class="btn" data-gg="${i}">Abrir notas para preencher</button></div>
+      ${g.parcelas.length ? `<div class="tw"><table class="t"><thead><tr><th>Nota</th><th>Data</th><th class="num">Valor</th></tr></thead><tbody>${g.parcelas.map((x, k) => `<tr><td>${k + 1}/${g.parcelas.length}</td><td><input type="date" data-pd="${i}-${k}" min="${hoje()}" value="${x.data}" style="width:138px;padding:9px 7px"></td><td class="num"><input type="text" inputmode="decimal" data-pv="${i}-${k}" value="${valorTxt(x.valor)}" placeholder="0,00" style="width:88px;padding:9px 8px;text-align:right"></td></tr>`).join("")}</tbody></table></div>
+      <span class="sub" style="font-weight:600">Soma das notas${varias ? ` de ${esc(g.tomador.trim().split(" ")[0] || `pessoa ${i + 1}`)}` : ""}: <span data-gs="${i}">${brl(somaDe(g), true)}</span></span>` : ""}</div>`).join("")}
+    ${P.pessoas.length < 6 ? `<div><button type="button" class="btn" id="gmais">+ Adicionar pessoa ao pacote</button><p class="sub" style="margin:6px 0 0">Ex.: marido ou esposa que pagou parte. Só precisa de nome e CPF, mesmo sem cadastro no Amigo.</p></div>` : ""}
+    ${varias && qtd ? `<span class="sub" style="font-weight:700;color:var(--ink)">Soma do pacote: <span id="gst">${brl(P.pessoas.reduce((t, g) => t + somaDe(g), 0), true)}</span></span>` : ""}
     <label class="f">Observação (opcional)<input type="text" id="pobs" value="${esc(P.obs)}" placeholder="Ex.: pacote de botox pago em 15/12"></label>
-    <div class="row" style="justify-content:flex-end"><button class="btn pri" id="psal" ${P.parcelas.length ? "" : "disabled"}>Programar ${P.parcelas.length || ""} nota${P.parcelas.length === 1 ? "" : "s"}</button></div>` : ""}</section>`;
+    <div class="row" style="justify-content:flex-end"><button class="btn pri" id="psal" ${qtd ? "" : "disabled"}>Programar ${qtd || ""} nota${qtd === 1 ? "" : "s"}</button></div>` : ""}</section>`;
     liga();
   };
   const ler = () => {
     if (!P.pac) return;
-    P.tomador = $("#ptom").value; P.cpf = $("#pcpf").value.replace(/\D/g, ""); P.n = $("#pn").value; P.freq = $("#pfr").value; P.primeira = $("#pini").value; P.obs = $("#pobs").value;
-    if ($("#pat")) P.at = $("#pat").value;
-    P.parcelas.forEach((x, k) => { x.data = $(`[data-pd="${k}"]`).value; x.valor = num($(`[data-pv="${k}"]`).value); });
+    P.obs = $("#pobs").value; if ($("#pat")) P.at = $("#pat").value;
+    P.pessoas.forEach((g, i) => {
+      const v = (a) => $(`[data-${a}="${i}"]`).value;
+      g.tomador = v("gn"); g.cpf = v("gc").replace(/\D/g, ""); g.n = v("gq"); g.freq = v("gf"); g.primeira = v("gd");
+      g.parcelas.forEach((x, k) => { x.data = $(`[data-pd="${i}-${k}"]`).value; x.valor = lerValor($(`[data-pv="${i}-${k}"]`).value); });
+    });
   };
   const liga = () => {
     $("#volta").onclick = () => { NF.prog = null; telaNotas(); };
@@ -619,7 +729,7 @@ async function nfProgramar() {
         ler();
         const d = await api("nf_atendimentos", { paciente_id: Number(b.dataset.pq) }).catch(() => ({}));
         P.pac = { id: Number(b.dataset.pq), nome: b.textContent }; P.ats = d.atendimentos || []; P.at = "";
-        P.tomador = d.paciente?.nome || b.textContent; P.cpf = d.paciente?.cpf || "";
+        P.pessoas[0].tomador = d.paciente?.nome || b.textContent; P.pessoas[0].cpf = String(d.paciente?.cpf || "").replace(/\D/g, "");
         desenha();
       });
     }, 300); };
@@ -627,27 +737,35 @@ async function nfProgramar() {
     document.querySelectorAll("[data-pt]").forEach((b) => b.onclick = () => { ler(); P.tipo = b.dataset.pt; P.recibo = P.tipo === "consulta"; desenha(); });
     $("#prec").onclick = () => { ler(); P.recibo = !P.recibo; desenha(); };
     zapLiga("pz", (v) => P.zap = v);
-    $("#pger").onclick = () => { ler(); const n = Number(P.n);
+    if ($("#gmais")) $("#gmais").onclick = () => { ler(); P.pessoas.push(pessoaNova()); desenha(); $(`[data-gn="${P.pessoas.length - 1}"]`).focus(); };
+    document.querySelectorAll("[data-gx]").forEach((b) => b.onclick = () => { ler(); P.pessoas.splice(Number(b.dataset.gx), 1); desenha(); });
+    document.querySelectorAll("[data-gg]").forEach((b) => b.onclick = () => { ler(); const g = P.pessoas[b.dataset.gg], n = Number(g.n);
       if (!Number.isInteger(n) || n < 1 || n > 36) { toast("Coloque o número de notas (1 a 36)"); return; }
-      if (!P.freq) { toast("Escolha a frequência"); return; }
-      if (!P.primeira || P.primeira < hoje()) { toast("Escolha a data da 1ª nota, de hoje em diante"); return; }
-      nfGerar(); desenha(); };
-    document.querySelectorAll("[data-pv],[data-pd]").forEach((x) => x.onchange = () => { ler(); desenha(); });
-    const sal = $("#psal"); if (!sal) return;
+      if (!g.freq) { toast("Escolha a frequência"); return; }
+      if (!g.primeira || g.primeira < hoje()) { toast("Escolha a data da 1ª nota, de hoje em diante"); return; }
+      nfGerar(g); desenha(); });
+    // só atualiza as somas: redesenhar aqui faria perder o toque no botão seguinte
+    document.querySelectorAll("[data-pv]").forEach((x) => x.oninput = () => { ler(); P.pessoas.forEach((g, i) => { const e = $(`[data-gs="${i}"]`); if (e) e.textContent = brl(somaDe(g), true); }); const e = $("#gst"); if (e) e.textContent = brl(P.pessoas.reduce((t, g) => t + somaDe(g), 0), true); });
+    const sal = $("#psal");
     sal.onclick = async () => {
-      ler();
-      if (P.tomador.trim().length < 3 || ![11, 14].includes(P.cpf.length)) { toast("Confira o nome e o CPF (11 números) de quem recebe a nota"); return; }
-      if (P.parcelas.some((x) => !x.data || x.data < hoje() || !(x.valor > 0))) { toast("Confira data e valor de todas as parcelas"); return; }
+      ler(); const cpfs = new Set();
+      for (const [i, g] of P.pessoas.entries()) {
+        const q = g.tomador.trim() || `Pessoa ${i + 1}`;
+        if (g.tomador.trim().length < 3 || ![11, 14].includes(g.cpf.length)) { toast(`${q}: confira o nome e o CPF (11 números)`); return; }
+        if (cpfs.has(g.cpf)) { toast(`O CPF de ${q} está repetido no pacote`); return; } cpfs.add(g.cpf);
+        if (!g.parcelas.length) { toast(`${q}: abra as notas e preencha os valores`); return; }
+        if (!g.freq || Number(g.n) !== g.parcelas.length) { toast(`${q}: o número de notas ou a frequência mudou. Toque em Abrir notas para preencher de novo`); return; }
+        if (g.parcelas.some((x) => !x.data || x.data < hoje() || !(x.valor > 0))) { toast(`${q}: confira data e valor de todas as notas`); return; }
+      }
       if (typeof P.zap !== "boolean") { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
-      if (!P.freq || Number(P.n) !== P.parcelas.length) { toast("O número de notas ou a frequência mudou. Toque em Abrir notas para preencher de novo"); return; }
-      const soma = P.parcelas.reduce((t, x) => t + x.valor, 0);
-      const lista = P.parcelas.map((x, k) => `<li>${k + 1}/${P.parcelas.length} · ${ddmmaa(x.data)} · ${brl(x.valor, true)}</li>`).join("");
-      if (!(await confirmar("Programar estas notas?", `<p><b>${esc(P.tomador)}</b> · ${esc(cap(P.tipo))}${P.recibo ? " com recibo" : ""} · WhatsApp automático: <b>${P.zap ? "Sim" : "Não"}</b></p><ul>${lista}</ul><p class="sub">Total ${brl(soma, true)}. Nada é emitido agora: cada nota vira pendente no dia e precisa ser aprovada.</p>`, "Programar"))) return;
+      const lista = P.pessoas.map((g) => `<p style="margin:10px 0 0"><b>${esc(g.tomador)}</b> · ${brl(somaDe(g), true)}</p><ul style="margin-top:4px">${g.parcelas.map((x, k) => `<li>${k + 1}/${g.parcelas.length} · ${ddmmaa(x.data)} · ${brl(x.valor, true)}</li>`).join("")}</ul>`).join("");
+      if (!(await confirmar("Programar estas notas?", `<p>${esc(cap(P.tipo))}${P.recibo ? " com recibo" : ""} · WhatsApp automático: <b>${P.zap ? "Sim" : "Não"}</b></p>${lista}<p class="sub">Total ${brl(P.pessoas.reduce((t, g) => t + somaDe(g), 0), true)}. Nada é emitido agora: cada nota vira pendente no dia e precisa ser aprovada.</p>`, "Programar"))) return;
       sal.disabled = true;
       try {
-        const r = await api("nf_pacote", {}, { chave: P.chave || (P.chave = uuid()), paciente_id: P.pac.id, atendimento_id: P.at || null, tomador: P.tomador, cpf: P.cpf, tipo: P.tipo, frequencia: P.freq, recibo: P.recibo, whatsapp: P.zap, obs: P.obs, parcelas: P.parcelas });
+        const r = await api("nf_pacote", {}, { chave: P.chave || (P.chave = uuid()), paciente_id: P.pac.id, atendimento_id: P.at || null, tipo: P.tipo, recibo: P.recibo, whatsapp: P.zap, obs: P.obs,
+          pessoas: P.pessoas.map((g) => ({ tomador: g.tomador, cpf: g.cpf, frequencia: g.freq, parcelas: g.parcelas })) });
         toast(r.repetido ? "Esse pacote já tinha sido programado" : `${r.parcelas} nota(s) programadas`);
-        NF.mes = P.parcelas[0].data.slice(0, 7); NF.prog = null; telaNotas();
+        NF.prog = null; NF.visao = "pacotes"; telaNotas();
       } catch (e) { toast(e.message); sal.disabled = false; }
     };
   };

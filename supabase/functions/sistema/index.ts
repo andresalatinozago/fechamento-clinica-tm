@@ -18,6 +18,10 @@
 //   GET  ?acao=nf_atendimentos&paciente_id=
 //   POST ?acao=nf_emitir        {paciente_id, chave, whatsapp, itens:[{tipo, valor, recibo, nome, cpf, data?}]}  data = Data de consulta, obrigatória na consulta  (whatsapp obrigatório)
 //   POST ?acao=nf_pacote        {chave, paciente_id, atendimento_id?, tomador, cpf, tipo, frequencia, recibo, whatsapp, obs?, parcelas:[{data, valor}]}
+//                               ou, com mais de uma pessoa, pessoas:[{tomador, cpf, frequencia, parcelas:[{data, valor}]}]
+//   GET  ?acao=nf_pacotes&q=&sit=abertos|concluidos|todos   lista de todos os pacotes
+//   GET  ?acao=nf_pacote_ver&pacote=                        notas de um pacote
+//   POST ?acao=nf_pacote_editar {pacote, chave, itens:[{id?, data, valor, tipo, tomador?, cpf?, tirar?}]}  só o que mudou
 //   POST ?acao=nf_parcela_alterar {id, data?, valor?}   só parcelas do sistema ainda não emitidas
 //   POST ?acao=nf_parcela_emitir  {id, tipo, data?, valor, whatsapp, proximas?:[{id, data}]}  emite já uma parcela programada (sistema ou planilha)
 //   POST ?acao=nf_datas           {itens:[{id, data}]}  corrige as datas das parcelas que faltam (sistema ou planilha)
@@ -200,17 +204,44 @@ Deno.serve(async (req) => {
       }
 
       case "nf_pacote": {
-        const parcelas = (Array.isArray(corpo.parcelas) ? corpo.parcelas : []).map((x: any) => ({ data: String(x?.data ?? ""), valor: Number(x?.valor) || 0 }));
+        const brutas = Array.isArray(corpo.pessoas) && corpo.pessoas.length ? corpo.pessoas
+          : [{ tomador: corpo.tomador, cpf: corpo.cpf, frequencia: corpo.frequencia, parcelas: corpo.parcelas }]; // página aberta antes de 22/12/2026
+        const pessoas = brutas.slice(0, 7).map((x: any) => ({
+          tomador: String(x?.tomador ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""), frequencia: String(x?.frequencia ?? "Mensal"),
+          parcelas: (Array.isArray(x?.parcelas) ? x.parcelas : []).map((y: any) => ({ data: String(y?.data ?? ""), valor: Number(y?.valor) || 0 })),
+        }));
         if (!Number(corpo.paciente_id)) return json({ erro: "Escolha a paciente" }, 400);
-        if (!parcelas.length || parcelas.some((x: any) => !DATA.test(x.data) || !(x.valor > 0))) return json({ erro: "Confira data e valor de todas as parcelas" }, 400);
+        if (pessoas.some((x: any) => !x.parcelas.length || x.parcelas.some((y: any) => !DATA.test(y.data) || !(y.valor > 0)))) return json({ erro: "Confira data e valor de todas as notas" }, 400);
         if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
         const p = {
           chave: String(corpo.chave ?? "").slice(0, 60), paciente_id: Number(corpo.paciente_id), atendimento_id: Number(corpo.atendimento_id) || null,
-          tomador: String(corpo.tomador ?? "").trim().slice(0, 120), cpf: String(corpo.cpf ?? "").replace(/\D/g, ""),
-          tipo: corpo.tipo === "imposto" ? "imposto" : "consulta", frequencia: String(corpo.frequencia ?? "Mensal"),
-          recibo: !!corpo.recibo, whatsapp: corpo.whatsapp, obs: String(corpo.obs ?? "").trim().slice(0, 500), parcelas,
+          tipo: corpo.tipo === "imposto" ? "imposto" : "consulta", recibo: !!corpo.recibo, whatsapp: corpo.whatsapp, obs: String(corpo.obs ?? "").trim().slice(0, 500), pessoas,
         };
         const r: any = await rpc("sistema_nf_pacote_criar", { p, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_pacotes": {
+        const sit = url.searchParams.get("sit") ?? "abertos";
+        return json({ itens: await rpc("sistema_nf_pacotes", { p_q: (url.searchParams.get("q") ?? "").slice(0, 80), p_sit: ["abertos", "concluidos", "todos"].includes(sit) ? sit : "abertos" }) });
+      }
+      case "nf_pacote_ver": {
+        const pac = url.searchParams.get("pacote") ?? "";
+        if (!/^[a-z]+:[0-9a-f:-]{1,80}$/.test(pac)) return json({ erro: "pacote inválido" }, 400);
+        return json(await rpc("sistema_nf_pacote", { p_pacote: pac }));
+      }
+      case "nf_pacote_editar": {
+        const pac = String(corpo.pacote ?? "");
+        if (!/^[a-z]+:[0-9a-f:-]{1,80}$/.test(pac)) return json({ erro: "pacote inválido" }, 400);
+        const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).slice(0, 120).map((x: any) => {
+          const id = Number(x?.id) || null;
+          if (id && x?.tirar === true) return { id, tirar: true };
+          const o: any = { data: DATA.test(String(x?.data ?? "")) ? String(x.data) : null, valor: Number(x?.valor) || 0, tipo: x?.tipo === "imposto" ? "imposto" : "consulta" };
+          if (id) o.id = id;
+          if (x?.tomador != null || !id) { o.tomador = String(x?.tomador ?? "").trim().slice(0, 120); o.cpf = String(x?.cpf ?? "").replace(/\D/g, ""); }
+          return o;
+        });
+        if (!itens.length) return json({ erro: "Nada para salvar" }, 400);
+        const r: any = await rpc("sistema_nf_pacote_editar", { p_pacote: pac, p_itens: itens, p_chave: String(corpo.chave ?? ""), p_por: por });
         return json(r, r?.ok === false ? 400 : 200);
       }
       case "nf_parcela_alterar": {
