@@ -475,7 +475,7 @@ async function nfPacotes() {
       <td data-l="Parcela">${esc(n.parcela || "")}</td><td class="num" data-l="Valor da nota"><b>${brl(n.valor)}</b></td><td data-l="Situação"><span class="chip ${dias <= 7 ? "c-warn" : "c-info"}">${dias <= 7 ? (dias <= 0 ? "Hoje" : `Em ${dias} dia${dias > 1 ? "s" : ""}`) : "Programada"}</span></td>
       <td data-l=""><span class="row" style="gap:6px;flex-wrap:nowrap;align-items:center"><button class="btn sm ok" data-em="${n.id}">Emitir agora</button><button class="btn sm" data-dts="${n.id}">Datas</button>${n.editavel ? `<button class="btn sm" data-alt="${n.id}">Alterar</button><button class="btn sm" data-anu="${n.id}">Cancelar</button>` : `<span class="sub">Da planilha</span>`}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada programado.</p>`}</section></div>`;
   document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { NF.mes = b.dataset.m; telaNotas(); });
-  $("#prog").onclick = () => { NF.prog = { tipo: "consulta", recibo: true, freq: "Mensal", n: 3, total: "", primeira: hoje(), parcelas: [], zap: null, obs: "", at: "" }; telaNotas(); };
+  $("#prog").onclick = () => { NF.prog = { tipo: "consulta", recibo: true, freq: "", n: "", primeira: "", parcelas: [], zap: null, obs: "", at: "" }; telaNotas(); };
   document.querySelectorAll("[data-em]").forEach((b) => b.onclick = () => nfEmitirParcela(v.find((x) => x.id === Number(b.dataset.em)), it));
   document.querySelectorAll("[data-dts]").forEach((b) => b.onclick = () => nfDatasPacote(v.find((x) => x.id === Number(b.dataset.dts)), it));
   document.querySelectorAll("[data-alt]").forEach((b) => b.onclick = async () => {
@@ -575,17 +575,17 @@ function nfDatas(primeira, n, freq) {
   }
   return out;
 }
-function nfGerar(tot) {
-  const P = NF.prog; const n = Math.max(1, Math.min(36, Number(P.n) || 1));
-  const base = Math.floor(tot / n * 100) / 100; const datas = nfDatas(P.primeira || hoje(), n, P.freq);
-  P.parcelas = datas.map((d, k) => ({ data: d, valor: k === n - 1 ? Math.round((tot - base * (n - 1)) * 100) / 100 : base }));
+// Só abre as linhas com as datas da frequência escolhida. Valor nunca é sugerido: quem programa digita (pedido do André, 22/12/2026).
+function nfGerar() {
+  const P = NF.prog; const antes = P.parcelas;
+  P.parcelas = nfDatas(P.primeira, Number(P.n), P.freq).map((d, k) => ({ data: d, valor: antes[k]?.valor || "" }));
 }
 async function nfProgramar() {
   const P = NF.prog; const box = $("#nf"); box.className = ""; box.id = "nf";
   const num = (x) => Number(String(x ?? "").trim().replace(/\./g, "").replace(",", ".")) || 0;
   const fmtCpf = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   const desenha = () => {
-    const soma = P.parcelas.reduce((t, x) => t + (Number(x.valor) || 0), 0); const tot = num(P.total);
+    const soma = P.parcelas.reduce((t, x) => t + (Number(x.valor) || 0), 0);
     box.innerHTML = `<section class="card" style="max-width:860px;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div><h2>Programar notas</h2><p class="sub" style="margin:4px 0 0">Cada parcela fica programada e vira pendente no dia. Nada é emitido agora. A nota sai com a data do dia em que for aprovada.</p></div><button class="btn sm" id="volta">Voltar</button></div>
     <label class="f">Paciente<input type="search" id="pp" placeholder="Digite o nome" value="${esc(P.pac?.nome || "")}" autocomplete="off"></label><div id="psug"></div>
@@ -593,19 +593,18 @@ async function nfProgramar() {
     <div class="row" style="align-items:flex-end"><label class="f" style="flex:3 1 240px">Nota no nome de<input type="text" id="ptom" value="${esc(P.tomador || "")}"></label><label class="f" style="flex:2 1 150px">CPF<input type="text" inputmode="numeric" id="pcpf" value="${esc(fmtCpf(P.cpf))}" placeholder="000.000.000-00"></label></div>
     <div class="row" style="align-items:center"><div class="seg" role="group" aria-label="Tipo"><button type="button" data-pt="consulta" class="${P.tipo === "consulta" ? "on" : ""}">Consulta</button><button type="button" data-pt="imposto" class="${P.tipo === "imposto" ? "on" : ""}">Imposto</button></div>
       <button type="button" class="btn sm ${P.recibo ? "ok" : ""}" id="prec" aria-pressed="${P.recibo}">${P.recibo ? "Com recibo" : "Sem recibo"}</button>${zapSeg("pz", P.zap)}</div>
-    <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 130px">Valor total<input type="text" inputmode="decimal" id="ptot" value="${esc(P.total)}" placeholder="0,00"></label>
-      <label class="f" style="flex:1 1 90px">Nº de notas<input type="number" min="1" max="36" id="pn" value="${P.n}"></label>
-      <label class="f" style="flex:1 1 130px">Frequência<select id="pfr">${["Mensal", "30 dias", "15 dias"].map((f) => `<option ${f === P.freq ? "selected" : ""}>${f}</option>`).join("")}</select></label>
-      <label class="f" style="flex:1 1 150px">1ª nota em<input type="date" id="pini" min="${hoje()}" value="${P.primeira}"></label><button class="btn" id="pger">Gerar parcelas</button></div>
-    ${P.parcelas.length ? `<div class="tw"><table class="t"><thead><tr><th>Parcela</th><th>Data</th><th class="num">Valor</th></tr></thead><tbody>${P.parcelas.map((x, k) => `<tr><td>${k + 1}/${P.parcelas.length}</td><td><input type="date" data-pd="${k}" min="${hoje()}" value="${x.data}"></td><td class="num"><input type="text" inputmode="decimal" data-pv="${k}" value="${String(x.valor).replace(".", ",")}" style="width:110px;text-align:right"></td></tr>`).join("")}</tbody></table></div>
-    <span class="sub" style="font-weight:600;color:${Math.abs(soma - tot) < 0.01 ? "var(--acc2)" : "var(--warn)"}">Parcelas somam ${brl(soma, true)}${tot ? ` · valor total ${brl(tot, true)}${Math.abs(soma - tot) < 0.01 ? "" : " (não bate)"}` : ""}</span>` : ""}
+    <div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 90px">Nº de notas<input type="number" min="1" max="36" id="pn" value="${P.n}"></label>
+      <label class="f" style="flex:1 1 130px">Frequência<select id="pfr"><option value="">Escolha</option>${["Mensal", "30 dias", "15 dias"].map((f) => `<option ${f === P.freq ? "selected" : ""}>${f}</option>`).join("")}</select></label>
+      <label class="f" style="flex:1 1 150px">1ª nota em<input type="date" id="pini" min="${hoje()}" value="${P.primeira}"></label><button class="btn" id="pger">Abrir notas para preencher</button></div>
+    ${P.parcelas.length ? `<div class="tw"><table class="t"><thead><tr><th>Parcela</th><th>Data</th><th class="num">Valor</th></tr></thead><tbody>${P.parcelas.map((x, k) => `<tr><td>${k + 1}/${P.parcelas.length}</td><td><input type="date" data-pd="${k}" min="${hoje()}" value="${x.data}"></td><td class="num"><input type="text" inputmode="decimal" data-pv="${k}" value="${x.valor ? String(x.valor).replace(".", ",") : ""}" placeholder="0,00" style="width:110px;text-align:right"></td></tr>`).join("")}</tbody></table></div>
+    <span class="sub" style="font-weight:600">Soma das notas: ${brl(soma, true)}</span>` : ""}
     <label class="f">Observação (opcional)<input type="text" id="pobs" value="${esc(P.obs)}" placeholder="Ex.: pacote de botox pago em 15/12"></label>
     <div class="row" style="justify-content:flex-end"><button class="btn pri" id="psal" ${P.parcelas.length ? "" : "disabled"}>Programar ${P.parcelas.length || ""} nota${P.parcelas.length === 1 ? "" : "s"}</button></div>` : ""}</section>`;
     liga();
   };
   const ler = () => {
     if (!P.pac) return;
-    P.tomador = $("#ptom").value; P.cpf = $("#pcpf").value.replace(/\D/g, ""); P.total = $("#ptot").value; P.n = $("#pn").value; P.freq = $("#pfr").value; P.primeira = $("#pini").value; P.obs = $("#pobs").value;
+    P.tomador = $("#ptom").value; P.cpf = $("#pcpf").value.replace(/\D/g, ""); P.n = $("#pn").value; P.freq = $("#pfr").value; P.primeira = $("#pini").value; P.obs = $("#pobs").value;
     if ($("#pat")) P.at = $("#pat").value;
     P.parcelas.forEach((x, k) => { x.data = $(`[data-pd="${k}"]`).value; x.valor = num($(`[data-pv="${k}"]`).value); });
   };
@@ -628,7 +627,11 @@ async function nfProgramar() {
     document.querySelectorAll("[data-pt]").forEach((b) => b.onclick = () => { ler(); P.tipo = b.dataset.pt; P.recibo = P.tipo === "consulta"; desenha(); });
     $("#prec").onclick = () => { ler(); P.recibo = !P.recibo; desenha(); };
     zapLiga("pz", (v) => P.zap = v);
-    $("#pger").onclick = () => { ler(); if (!(num(P.total) > 0)) { toast("Coloque o valor total"); return; } if (!P.primeira || P.primeira < hoje()) { toast("A 1ª nota precisa ser de hoje em diante"); return; } nfGerar(num(P.total)); desenha(); };
+    $("#pger").onclick = () => { ler(); const n = Number(P.n);
+      if (!Number.isInteger(n) || n < 1 || n > 36) { toast("Coloque o número de notas (1 a 36)"); return; }
+      if (!P.freq) { toast("Escolha a frequência"); return; }
+      if (!P.primeira || P.primeira < hoje()) { toast("Escolha a data da 1ª nota, de hoje em diante"); return; }
+      nfGerar(); desenha(); };
     document.querySelectorAll("[data-pv],[data-pd]").forEach((x) => x.onchange = () => { ler(); desenha(); });
     const sal = $("#psal"); if (!sal) return;
     sal.onclick = async () => {
@@ -636,9 +639,10 @@ async function nfProgramar() {
       if (P.tomador.trim().length < 3 || ![11, 14].includes(P.cpf.length)) { toast("Confira o nome e o CPF (11 números) de quem recebe a nota"); return; }
       if (P.parcelas.some((x) => !x.data || x.data < hoje() || !(x.valor > 0))) { toast("Confira data e valor de todas as parcelas"); return; }
       if (typeof P.zap !== "boolean") { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
-      const soma = P.parcelas.reduce((t, x) => t + x.valor, 0); const tot = num(P.total);
+      if (!P.freq || Number(P.n) !== P.parcelas.length) { toast("O número de notas ou a frequência mudou. Toque em Abrir notas para preencher de novo"); return; }
+      const soma = P.parcelas.reduce((t, x) => t + x.valor, 0);
       const lista = P.parcelas.map((x, k) => `<li>${k + 1}/${P.parcelas.length} · ${ddmmaa(x.data)} · ${brl(x.valor, true)}</li>`).join("");
-      if (!(await confirmar("Programar estas notas?", `<p><b>${esc(P.tomador)}</b> · ${esc(cap(P.tipo))}${P.recibo ? " com recibo" : ""} · WhatsApp automático: <b>${P.zap ? "Sim" : "Não"}</b></p><ul>${lista}</ul><p class="sub">Total ${brl(soma, true)}${tot && Math.abs(soma - tot) >= 0.01 ? ` (diferente do valor total de ${brl(tot, true)})` : ""}. Nada é emitido agora: cada nota vira pendente no dia e precisa ser aprovada.</p>`, "Programar"))) return;
+      if (!(await confirmar("Programar estas notas?", `<p><b>${esc(P.tomador)}</b> · ${esc(cap(P.tipo))}${P.recibo ? " com recibo" : ""} · WhatsApp automático: <b>${P.zap ? "Sim" : "Não"}</b></p><ul>${lista}</ul><p class="sub">Total ${brl(soma, true)}. Nada é emitido agora: cada nota vira pendente no dia e precisa ser aprovada.</p>`, "Programar"))) return;
       sal.disabled = true;
       try {
         const r = await api("nf_pacote", {}, { chave: P.chave || (P.chave = uuid()), paciente_id: P.pac.id, atendimento_id: P.at || null, tomador: P.tomador, cpf: P.cpf, tipo: P.tipo, frequencia: P.freq, recibo: P.recibo, whatsapp: P.zap, obs: P.obs, parcelas: P.parcelas });
