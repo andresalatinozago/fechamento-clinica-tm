@@ -66,7 +66,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .day h3{margin:0 2px 4px;font-size:13.5px;display:flex;justify-content:space-between;gap:6px}
 .day h3 small{font-weight:500;color:var(--muted)}
 .ag{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12.5px}
-.ag .h{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.ag .h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
 .ag b{font-size:13px}
 .ag .nm{font-weight:600;line-height:1.3;word-break:break-word}
 .ag .ev{font-size:11px;color:var(--muted)}
@@ -90,12 +90,26 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .seg button{border:0;background:none;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
 .seg button.on{background:#fff;color:var(--ink);font-weight:700}
 .desc{font-size:12px;color:var(--muted);background:#F8F7F4;padding:8px 10px;border-radius:8px;white-space:pre-line}
+/* listas e telas (padrão de todas as abas) */
+.nav{display:flex;align-items:center;gap:8px}.nav b{flex:1;text-align:center;font-size:15px}.nav .btn{min-width:46px}
+.dias{display:none}
+.res{font-size:13px;color:var(--muted)}.res b{color:var(--ink)}
+.fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.fatos span{display:block;font-size:12px;color:var(--muted)}.fatos b{font-size:16px}
+.secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}.secs>section{display:flex;flex-direction:column;gap:8px}.soc{display:none!important}
+.soc button{padding:7px 3px;white-space:nowrap;font-size:12.5px}
+.cx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
+.cx>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:48px;font-size:14px;font-weight:600}.cx>summary::-webkit-details-marker{display:none}
+.cx>summary::after{content:"›";margin-left:auto;font-size:20px;color:var(--muted);transition:transform .15s}.cx[open]>summary::after{transform:rotate(90deg)}
+.cx .li{border-top:1px solid var(--line2);padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.cx .li>div{min-width:0}
+.chip.q{white-space:normal;border-radius:10px}
+.modal label.f input,.modal label.f select{width:100%;color:var(--ink);font-weight:500}
 /* notas fiscais */
 .nf{display:flex;flex-direction:column;gap:12px;max-width:820px}
 .topo{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:820px}
 .topo h1{min-width:0;overflow-wrap:anywhere}
 .volta{border:0;background:none;padding:8px 8px 8px 0;margin-bottom:-6px;font-size:15px;font-weight:600;color:var(--acc);cursor:pointer;align-self:flex-start;min-height:40px}
-.tabs.fixas{max-width:820px}.tabs.fixas button{flex:1;text-align:center}
+.tabs.fixas{max-width:820px}.tabs.fixas button{flex:1;text-align:center;padding:11px 4px}
 .lst{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .lst>.it{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line2);background:none;padding:13px 14px;text-decoration:none;color:inherit}
 .lst>.it:first-child{border-top:0}
@@ -139,7 +153,13 @@ label.l1 input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--acc)
   .menu .rodape{display:none}
   main{padding:16px 12px 50px;gap:14px}
   h1{font-size:23px}
-  .week{grid-template-columns:1fr}
+  .week{grid-template-columns:1fr}.week .day:not(.sel){display:none}.week .day{background:none;border:0;padding:0;gap:8px}.week .day h3{display:none}
+  .dias{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .dias button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 0;font-size:12px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.35}
+  .dias button b{font-size:17px;color:var(--ink)}.dias button.h{border-color:#9DBBB0;background:#E9F1ED}.dias button.on{background:var(--acc);border-color:var(--acc);color:#DCE9E3}.dias button.on b{color:#fff}
+  .ag{display:grid;grid-template-columns:50px minmax(0,1fr) auto;column-gap:8px;align-items:center;padding:12px;font-size:14px}.ag .h{display:contents}
+  .ag .h b{grid-area:1/1;font-size:15px}.ag .nm{grid-area:1/2;font-size:15px}.ag .h .chip{grid-area:1/3}.ag .ev{grid-area:2/2/3/4;font-size:13px}.ag .ac{grid-area:3/2/4/4;justify-self:start;font-size:12px}
+  .secs>section:not(.sel){display:none}.secs{display:block}.secs h2{display:none}.soc{display:flex!important}
   .card{padding:14px}
   .nf input,.nf select,.modal input,.modal select{font-size:16px}
   .nf input[type=date],.modal input[type=date]{font-size:14.5px;padding-left:9px;padding-right:6px}
@@ -245,7 +265,7 @@ function casca(atual) {
 function rota() {
   const k = (location.hash.slice(1).split("/")[0]) || "agenda";
   const t = TELAS.find((x) => x[0] === k) ? k : "agenda";
-  casca(t);
+  casca(t); window.scrollTo(0, 0);
   ({ agenda: telaAgenda, conferencia: telaConferencia, atendimentos: telaAtendimentos, pacientes: telaPacientes, notas: telaNotas, estoque: telaEstoque })[t]();
 }
 function iniciar() { window.onhashchange = rota; rota(); }
@@ -276,54 +296,59 @@ function acaoDoDia(a, h) {
 async function telaAgenda() {
   const h = hoje(); if (!AG.inicio) AG.inicio = segundaDe(h);
   const fim = somaDias(AG.inicio, 5);
-  const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Agenda do Amigo · desmarcados ficam em vermelho</span><h1>Agenda</h1></div>
-    <div class="row"><button class="btn" id="ant" aria-label="Semana anterior">‹</button><b>${ddmm(AG.inicio)} a ${ddmm(fim)}</b>
-    <button class="btn" id="prox" aria-label="Próxima semana">›</button><button class="btn" id="hojeb">Esta semana</button>
-    <button class="btn" id="atual">Atualizar do Amigo</button></div></div><div id="ag" class="load">Carregando…</div>`;
-  $("#ant").onclick = () => { AG.inicio = somaDias(AG.inicio, -7); telaAgenda(); };
-  $("#prox").onclick = () => { AG.inicio = somaDias(AG.inicio, 7); telaAgenda(); };
-  $("#hojeb").onclick = () => { AG.inicio = segundaDe(h); telaAgenda(); };
-  $("#atual").onclick = async () => { $("#atual").disabled = true; try { await api("atualizar_agenda", {}, {}); toast("Lendo o Amigo… atualiza em alguns segundos"); setTimeout(telaAgenda, 9000); } catch (e) { toast(e.message); } };
-  let d;
-  try { d = await api("agenda", { inicio: AG.inicio, fim }); } catch (e) { $("#ag").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const T = $("#tela"), nesta = AG.inicio === segundaDe(h);
+  if (!AG.dia || AG.dia < AG.inicio || AG.dia > fim) AG.dia = h >= AG.inicio && h <= fim ? h : AG.inicio;
+  T.innerHTML = `<div class="topo" style="max-width:none"><h1>Agenda</h1><button class="btn" id="atual">Atualizar</button></div>
+    <div class="nav"><button class="btn" id="ant" aria-label="Semana anterior">‹</button><b>${ddmm(AG.inicio)} a ${ddmm(fim)}</b>${nesta ? "" : `<button class="btn" id="hojeb">Hoje</button>`}<button class="btn" id="prox" aria-label="Próxima semana">›</button></div>
+    <div id="ag" class="load">Carregando…</div>`;
+  const vai = (n) => { AG.inicio = somaDias(AG.inicio, n); AG.dia = somaDias(AG.dia, n); telaAgenda(); };
+  $("#ant").onclick = () => vai(-7); $("#prox").onclick = () => vai(7);
+  if ($("#hojeb")) $("#hojeb").onclick = () => { AG.inicio = segundaDe(h); AG.dia = null; telaAgenda(); };
+  $("#atual").onclick = async () => { $("#atual").disabled = true; try { await api("atualizar_agenda", {}, {}); toast("Lendo o Amigo… atualiza em alguns segundos"); setTimeout(() => { if ($("#ag")) telaAgenda(); }, 9000); } catch (e) { toast(e.message); $("#atual").disabled = false; } };
+  let d; const eu = AG.vez = (AG.vez || 0) + 1;
+  try { d = await api("agenda", { inicio: AG.inicio, fim }); } catch (e) { if ($("#ag")) $("#ag").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   const itens = d.itens || [];
   // envios de hoje olham também a semana seguinte (quinta confirma segunda)
   let alvo = itens;
-  if (AG.inicio === segundaDe(h) && dow(h) >= 4) { try { alvo = itens.concat((await api("agenda", { inicio: somaDias(AG.inicio, 7), fim: somaDias(AG.inicio, 9) })).itens || []); } catch {} }
-  const pend = alvo.map((a) => ({ a, x: acaoDoDia(a, h) })).filter((o) => o.x);
-  const grupos = [["lembrete", "Lembretes"], ["podemos", "Sem resposta (\"podemos confirmar?\")"], ["confirmacao", "Confirmações"]].map(([k, l]) => ({ k, l, it: pend.filter((o) => o.x.tipo === k) })).filter((g) => g.it.length);
-  const ativos = itens.filter((a) => a.status !== "desmarcou");
-  const nPend = pend.filter((o) => !o.x.feito).length;
-  const cls = (a) => a.status === "desmarcou" ? "desm" : a.status === "atendido" ? "done" : a.status === "confirmado" ? "ok" : "";
+  if (nesta && dow(h) >= 4) { try { alvo = itens.concat((await api("agenda", { inicio: somaDias(AG.inicio, 7), fim: somaDias(AG.inicio, 9) })).itens || []); } catch {} }
+  if (eu !== AG.vez || !$("#ag")) return;
   const chipSt = { desmarcou: ["Desmarcou", "c-err"], atendido: ["Atendido", "c-gray"], confirmado: ["Confirmado", "c-ok"], agendado: ["Agendado", "c-gray"], chegou: ["Chegou", "c-info"], em_atendimento: ["Em atendimento", "c-info"], faltou: ["Faltou", "c-err"] };
-  const filtro = (a) => AG.f === "todos" || (AG.f === "desm" ? a.status === "desmarcou" : !!(acaoDoDia(a, h) && !acaoDoDia(a, h).feito));
+  const cls = (a) => a.status === "desmarcou" ? "desm" : a.status === "atendido" ? "done" : a.status === "confirmado" ? "ok" : "";
   const dias = [0, 1, 2, 3, 4, 5].map((n) => somaDias(AG.inicio, n));
-  $("#ag").outerHTML = `
-  <div class="kpis">
-    <div class="kpi"><span>Pacientes na semana</span><b>${ativos.length}</b></div>
-    <div class="kpi"><span>Confirmados</span><b style="color:var(--acc2)">${itens.filter((a) => a.status === "confirmado").length}</b></div>
-    <div class="kpi"><span>Atendidos</span><b>${itens.filter((a) => a.status === "atendido").length}</b></div>
-    <div class="kpi"><span>Desmarcaram</span><b style="color:var(--err)">${itens.length - ativos.length}</b></div>
-    <div class="kpi"><span>Envios pendentes hoje</span><b style="color:var(--warn)">${nPend}</b></div>
-  </div>
-  ${AG.inicio === segundaDe(h) && grupos.length ? `<section class="card"><div class="top" style="margin-bottom:10px"><h2>Envios de hoje (${SEM[dow(h)]})</h2><span class="sub">Quem já veio: WhatsApp de Pacientes · quem é novo: número de agendamento. Marque quando enviar.</span></div>
-    <div class="env">${grupos.map((g) => `<div><b style="font-size:14px">${g.l}</b>${g.it.map(({ a, x }) => `<div class="it"><div><b style="font-size:13px">${esc(a.nome)}</b><span>${SEM[dow(a.dia)]} ${ddmm(a.dia)} às ${a.hora} · ${esc(a.evento || "")} · ${a.ja_veio ? "Pacientes" : "Agendamento"}</span></div>
-      <button class="btn sm ${x.feito ? "ok" : "pri"}" data-env="${a.id}" data-tipo="${x.tipo}" data-m="${x.feito ? 0 : 1}">${x.feito ? "Enviado ✓" : "Marcar enviado"}</button></div>`).join("")}</div>`).join("")}</div></section>` : ""}
-  <div class="row" style="justify-content:space-between"><h2>Semana</h2><div class="row">${[["todos", "Todos"], ["pend", "Falta enviar"], ["desm", "Desmarcados"]].map(([k, l]) => `<button class="pill ${AG.f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div></div>
-  <div class="week">${dias.map((dia) => {
-    const doDia = itens.filter((a) => a.dia === dia); const v = doDia.filter(filtro);
-    return `<div class="day ${dia === h ? "hoje" : ""}"><h3>${SEM[dow(dia)]} ${ddmm(dia)}${dia === h ? " · hoje" : ""}<small>${doDia.filter((a) => a.status !== "desmarcou").length}</small></h3>
+  const desenha = () => {
+    const pend = alvo.map((a) => ({ a, x: acaoDoDia(a, h) })).filter((o) => o.x);
+    const grupos = [["lembrete", "Lembretes"], ["podemos", "Sem resposta (\"podemos confirmar?\")"], ["confirmacao", "Confirmações"]].map(([k, l]) => ({ k, l, it: pend.filter((o) => o.x.tipo === k) })).filter((g) => g.it.length);
+    const ativos = itens.filter((a) => a.status !== "desmarcou"), nPend = pend.filter((o) => !o.x.feito).length, desm = itens.length - ativos.length;
+    const filtro = (a) => AG.f === "todos" || (AG.f === "desm" ? a.status === "desmarcou" : !!(acaoDoDia(a, h) && !acaoDoDia(a, h).feito));
+    $("#ag").className = ""; $("#ag").style.cssText = "display:flex;flex-direction:column;gap:12px";
+    $("#ag").innerHTML = `<div class="dias">${dias.map((dia) => `<button data-dia="${dia}" class="${dia === AG.dia ? "on" : dia === h ? "h" : ""}">${SEM[dow(dia)]}<b>${dia.slice(8)}</b>${itens.filter((a) => a.dia === dia && filtro(a) && (AG.f === "desm" || a.status !== "desmarcou")).length || "·"}</button>`).join("")}</div>
+    <span class="res">Na semana: <b>${ativos.length}</b> pacientes · <b>${itens.filter((a) => a.status === "confirmado").length}</b> confirmados · <b>${itens.filter((a) => a.status === "atendido").length}</b> atendidos${desm ? ` · <b style="color:var(--err)">${desm}</b> desmarcaram` : ""}</span>
+    ${nesta && grupos.length ? `<details class="cx" id="envs" ${AG.env ? "open" : ""}><summary>Envios de hoje <span class="chip ${nPend ? "c-warn" : "c-ok"}">${nPend ? `Faltam ${nPend}` : "Tudo enviado"}</span></summary>
+      <p class="sub" style="margin:0 0 10px">Quem já veio: WhatsApp de Pacientes. Quem é novo: número de agendamento. Marque quando enviar.</p>
+      <div class="env">${grupos.map((g) => `<div><b style="font-size:13px;color:var(--muted)">${g.l}</b>${g.it.map(({ a, x }) => `<div class="li"><div><b>${esc(a.nome)}</b><div class="sub">${SEM[dow(a.dia)]} ${ddmm(a.dia)} às ${a.hora} · ${esc(a.evento || "")} · ${a.ja_veio ? "Pacientes" : "Agendamento"}</div></div>
+      <button class="btn sm ${x.feito ? "ok" : ""}" data-env="${a.id}" data-tipo="${x.tipo}" data-m="${x.feito ? 0 : 1}">${x.feito ? "Enviado ✓" : "Marcar"}</button></div>`).join("")}</div>`).join("")}</div></details>` : ""}
+    <div class="seg nfseg" role="group" aria-label="Filtro" style="display:flex">${[["todos", "Todos"], ["pend", "Falta enviar"], ["desm", "Desmarcados"]].map(([k, l]) => `<button style="flex:1" class="${AG.f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
+    <div class="week">${dias.map((dia) => {
+      const doDia = itens.filter((a) => a.dia === dia); const v = doDia.filter(filtro);
+      return `<div class="day ${dia === h ? "hoje" : ""} ${dia === AG.dia ? "sel" : ""}"><h3>${SEM[dow(dia)]} ${ddmm(dia)}${dia === h ? " · hoje" : ""}<small>${doDia.filter((a) => a.status !== "desmarcou").length}</small></h3>
       ${v.map((a) => { const st = chipSt[a.status] || [a.status, "c-gray"]; const x = acaoDoDia(a, h);
         return `<div class="ag ${cls(a)}"><div class="h"><b>${a.hora}</b><span class="chip ${st[1]}">${st[0]}</span></div><span class="nm">${esc(a.nome)}</span><span class="ev">${esc(a.evento || "")}</span>
-        ${x ? `<span class="ac ${x.feito ? "c-ok" : "c-warn"}">${esc(x.txt)}</span>` : ""}</div>`; }).join("") || `<span class="sub" style="padding:6px 2px">Nada</span>`}</div>`;
-  }).join("")}</div>
-  <p class="sub">Leitura do Amigo: ${d.atualizado_em ? new Date(d.atualizado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "?"} · atualiza sozinho a cada 15 min.</p>`;
-  document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { AG.f = b.dataset.f; telaAgenda(); });
-  document.querySelectorAll("[data-env]").forEach((b) => b.onclick = async () => {
-    b.disabled = true;
-    try { await api("envio", {}, { id: Number(b.dataset.env), tipo: b.dataset.tipo, marcar: b.dataset.m === "1" }); telaAgenda(); } catch (e) { toast(e.message); b.disabled = false; }
-  });
+        ${x ? `<span class="ac ${x.feito ? "c-ok" : "c-warn"}">${esc(x.txt)}</span>` : ""}</div>`; }).join("") || `<span class="sub" style="padding:10px 2px">${AG.f === "todos" ? "Ninguém marcado." : "Nada neste filtro."}</span>`}</div>`;
+    }).join("")}</div>
+    <p class="sub" style="margin:0">Amigo lido em ${d.atualizado_em ? new Date(d.atualizado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "?"}. Atualiza sozinho a cada 15 min.</p>`;
+    if ($("#envs")) $("#envs").ontoggle = () => { AG.env = $("#envs").open; };
+    document.querySelectorAll("[data-dia]").forEach((b) => b.onclick = () => { AG.dia = b.dataset.dia; desenha(); });
+    document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { AG.f = b.dataset.f; desenha(); });
+    document.querySelectorAll("[data-env]").forEach((b) => b.onclick = async () => {
+      b.disabled = true; const marcar = b.dataset.m === "1", tipo = b.dataset.tipo;
+      try {
+        await api("envio", {}, { id: Number(b.dataset.env), tipo, marcar });
+        alvo.concat(itens).filter((a) => String(a.id) === b.dataset.env).forEach((a) => { a.envios = { ...(a.envios || {}) }; if (marcar) a.envios[tipo] = new Date().toISOString(); else delete a.envios[tipo]; });
+        if ($("#ag")) desenha();
+      } catch (e) { toast(e.message); b.disabled = false; }
+    });
+  };
+  desenha();
 }
 
 // ---------- CONFERIR AGENDA ----------
@@ -336,8 +361,7 @@ const SITCF = {
 const quando = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?";
 async function telaConferencia(atualizar) {
   const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Combinados no WhatsApp x agenda do Amigo</span><h1>Conferir agenda</h1></div>
-    <button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o WhatsApp e o Amigo agora… leva até 1 minuto" : "Carregando…"}</div>`;
+  T.innerHTML = `<div class="topo"><h1>Conferir agenda</h1><button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o WhatsApp e o Amigo agora… leva até 1 minuto" : "Carregando…"}</div>`;
   $("#cfat").onclick = () => telaConferencia(true);
   if (atualizar) {
     $("#cfat").disabled = true;
@@ -350,21 +374,14 @@ async function telaConferencia(atualizar) {
   const prob = it.filter((x) => x.situacao !== "ok");
   const v = CF.todos ? it : prob;
   const am = (x) => (x.amigo || []).filter((a) => a.dia >= hoje() || a.dia === x.dia).map((a) => `<span class="chip ${a.status === "desmarcou" ? "c-err" : "c-gray"}" style="margin:2px 4px 2px 0">${ddmm(a.dia)} ${a.hora} · ${esc(cap(a.status))}</span>`).join("") || `<span class="sub">nada</span>`;
-  $("#cf").outerHTML = `<div id="cf" style="display:flex;flex-direction:column;gap:12px">
-    <section class="card" style="display:flex;flex-direction:column;gap:4px">
-      <span class="sub">WhatsApp lido em <b>${quando(d.varredura_em)}</b> · Amigo lido em <b>${quando(d.amigo_em)}</b></span>
-      <span class="sub">O botão Atualizar lê as conversas dos dois WhatsApps e o Amigo na hora e refaz a comparação. Só lê: não envia nada.</span>
-    </section>
-    <div class="kpis"><div class="kpi"><span>Para resolver</span><b style="color:${prob.length ? "var(--err)" : "var(--acc2)"}">${prob.length}</b></div>
-      <div class="kpi"><span>Agendados no WhatsApp</span><b>${it.filter((x) => x.tipo === "agendou").length}</b></div>
-      <div class="kpi"><span>Pedidos de desmarcar</span><b>${it.filter((x) => x.tipo === "desmarcou").length}</b></div></div>
-    <div class="row"><button class="pill ${CF.todos ? "" : "on"}" data-cf="0">Só o que falta resolver</button><button class="pill ${CF.todos ? "on" : ""}" data-cf="1">Todos</button></div>
-    <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Combinado no WhatsApp</th><th>No Amigo</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${v.map((x) => { const s = SITCF[x.situacao] || [x.situacao, "c-gray"]; return `<tr><td data-l="Paciente"><b>${esc(x.nome)}</b><div class="sub">${esc(x.telefone)}</div></td>
-      <td data-l="Combinado no WhatsApp">${x.tipo === "agendou" ? `<b>${SEM[dow(x.dia)]} ${ddmm(x.dia)}${x.hora ? " às " + esc(x.hora) : ""}</b>` : `<b>Pediu para desmarcar</b>`}<div class="sub">"${esc(x.trecho || "")}" · ${quando(x.mensagem_em)}</div></td>
-      <td data-l="No Amigo">${am(x)}</td><td data-l="Situação"><span class="chip ${s[1]}">${esc(s[0])}</span></td>
-      <td>${x.situacao !== "ok" ? `<button class="btn sm" data-res="${x.id}">Resolvido</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`
-    : `<p class="empty">${it.length ? "Tudo que foi combinado no WhatsApp está no Amigo." : "Nenhuma leitura do WhatsApp ainda."}</p>`}</section></div>`;
+  $("#cf").outerHTML = `<div id="cf" class="nf">
+    <span class="sub">Compara o que foi combinado no WhatsApp com a agenda do Amigo. Atualizar lê os dois na hora e não envia nada.<br>WhatsApp lido em <b>${quando(d.varredura_em)}</b> · Amigo em <b>${quando(d.amigo_em)}</b></span>
+    <div class="seg" role="group" aria-label="Filtro"><button data-cf="0" class="${CF.todos ? "" : "on"}">Para resolver (${prob.length})</button><button data-cf="1" class="${CF.todos ? "on" : ""}">Todos (${it.length})</button></div>
+    ${v.length ? `<div class="lst">${v.map((x) => { const s = SITCF[x.situacao] || [x.situacao, "c-gray"]; return `<div class="it"><div class="l1"><span class="nm">${esc(x.nome)}</span><span class="vl" style="font-size:14px">${x.tipo === "agendou" ? `${SEM[dow(x.dia)]} ${ddmm(x.dia)}${x.hora ? ` ${esc(x.hora)}` : ""}` : "Desmarcar"}</span></div>
+      <div style="margin-top:5px"><span class="chip q ${s[1]}">${esc(s[0])}</span></div>
+      ${x.trecho ? `<div class="sub" style="margin-top:6px">"${esc(x.trecho)}"</div>` : ""}<div class="sub">${junta(esc(x.telefone || ""), quando(x.mensagem_em))}</div>
+      <div class="l2" style="align-items:flex-end"><div class="sub" style="padding:4px 0">No Amigo: ${am(x)}</div>${x.situacao !== "ok" ? `<button class="btn sm" data-res="${x.id}">Resolvido</button>` : ""}</div></div>`; }).join("")}</div>`
+    : `<div class="card"><p class="empty">${it.length ? "Tudo que foi combinado no WhatsApp está no Amigo." : "Nenhuma leitura do WhatsApp ainda."}</p></div>`}</div>`;
   document.querySelectorAll("[data-cf]").forEach((b) => b.onclick = () => { CF.todos = b.dataset.cf === "1"; telaConferencia(); });
   document.querySelectorAll("[data-res]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
@@ -390,30 +407,31 @@ async function telaAtendimentos() {
     mes: ["Este mês", h.slice(0, 8) + "01", h], mesp: ["Mês passado", somaDias(h.slice(0, 8) + "01", -1).slice(0, 8) + "01", somaDias(h.slice(0, 8) + "01", -1)] };
   if (!AT.de) { AT.de = P["7d"][1]; AT.ate = P["7d"][2]; }
   const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Tudo que entrou pelo app de fechamento e pela planilha</span><h1>Atendimentos</h1></div></div>
-  <section class="card row" style="gap:12px;align-items:flex-end">
-    <div style="display:flex;flex-direction:column;gap:6px"><span class="sub" style="font-weight:600">Período</span><div class="row">${Object.entries(P).map(([k, v]) => `<button class="pill ${AT.p === k ? "on" : ""}" data-p="${k}">${v[0]}</button>`).join("")}</div></div>
-    <label class="f">De<input type="date" id="de" value="${AT.de}"></label><label class="f">Até<input type="date" id="ate" value="${AT.ate}"></label>
-    <label class="f" style="flex:1 1 200px">Buscar<input type="search" id="q" placeholder="Nome da paciente" value="${esc(AT.q)}"></label>
-  </section><div id="at" class="load">Carregando…</div>`;
-  document.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { const v = P[b.dataset.p]; AT.p = b.dataset.p; AT.de = v[1]; AT.ate = v[2]; telaAtendimentos(); });
-  $("#de").onchange = (e) => { AT.de = e.target.value; AT.p = ""; telaAtendimentos(); };
-  $("#ate").onchange = (e) => { AT.ate = e.target.value; AT.p = ""; telaAtendimentos(); };
-  let dados;
-  try { dados = (await api("atendimentos", { de: AT.de, ate: AT.ate })).itens || []; } catch (e) { $("#at").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  T.innerHTML = `<div class="topo"><h1>Atendimentos</h1></div>
+  <div class="nf"><div class="meses">${Object.entries(P).map(([k, v]) => `<button class="pill ${AT.p === k ? "on" : ""}" data-p="${k}">${v[0]}</button>`).join("")}<button class="pill ${AT.p ? "" : "on"}" data-p="">Escolher datas</button></div>
+    ${AT.p ? "" : `<div class="g2"><label class="f">De<input type="date" id="de" value="${AT.de}"></label><label class="f">Até<input type="date" id="ate" value="${AT.ate}"></label></div>`}
+    <input type="search" id="q" placeholder="Buscar por nome" aria-label="Buscar paciente" value="${esc(AT.q)}">
+    <div id="at" class="load">Carregando…</div></div>`;
+  const on = $(".meses .on"); if (on) $(".meses").scrollLeft = on.offsetLeft - $(".meses").offsetLeft - 60;
+  document.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { AT.p = b.dataset.p; const v = P[AT.p]; if (v) { AT.de = v[1]; AT.ate = v[2]; } telaAtendimentos(); });
+  if ($("#de")) { $("#de").onchange = (e) => { if (e.target.value) { AT.de = e.target.value; telaAtendimentos(); } }; $("#ate").onchange = (e) => { if (e.target.value) { AT.ate = e.target.value; telaAtendimentos(); } }; }
+  let dados; const eu = AT.vez = (AT.vez || 0) + 1;
+  try { dados = (await api("atendimentos", { de: AT.de, ate: AT.ate })).itens || []; } catch (e) { if (eu === AT.vez && $("#at")) $("#at").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (eu !== AT.vez || !$("#at")) return;
   const desenhar = () => {
     const b = AT.q.trim().toLowerCase();
     const per = dados.filter((r) => !b || String(r.nome || "").toLowerCase().includes(b));
     const okF = { todos: () => true, valor: (r) => r.valor > 0, semnf: (r) => r.valor > 0 && ["c-err", "c-warn"].includes(nfResumo(r.nf, r.valor)[1]), japago: (r) => !(r.valor > 0) };
-    const v = per.filter(okF[AT.f]);
-    $("#at").innerHTML = `
-      <section class="card"><div class="row" style="margin-bottom:10px">${[["todos", "Todos"], ["valor", "Com pagamento"], ["semnf", "Pagou e falta nota"], ["japago", "Já pago / retorno"]].map(([k, l]) => `<button class="pill ${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
-      ${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Paciente</th><th class="num">Valor</th><th>Pagamento</th><th>Procedimentos</th><th>Como conheceu</th><th>Nota fiscal</th></tr></thead><tbody>
-      ${v.map((r) => { const nf = nfResumo(r.nf, r.valor); return `<tr class="click" data-pac="${r.paciente_id || ""}"><td data-l="Data">${ddmm(r.data)}</td><td data-l="Paciente"><b>${esc(r.nome)}</b>${r.obs ? `<div class="sub">${esc(r.obs)}</div>` : ""}</td>
-        <td class="num" data-l="Valor"><b>${brl(r.valor)}</b></td><td data-l="Pagamento">${esc(PAG[r.pagamento] || r.pagamento || "")}</td><td data-l="Procedimentos">${esc(cap((r.procedimentos || []).join(", ")))}</td>
-        <td data-l="Como conheceu">${esc(cap(r.origem || ""))}</td><td data-l="Nota fiscal"><span class="chip ${nf[1]}">${esc(nf[0])}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nenhum atendimento nesse período.</p>`}</section>`;
+    const v = per.filter(okF[AT.f]), dias = [...new Set(v.map((r) => r.data))];
+    $("#at").className = "nf";
+    $("#at").innerHTML = `<div class="seg" role="group" aria-label="Filtro">${[["todos", "Todos"], ["valor", "Pagos"], ["semnf", "Falta nota"], ["japago", "Já pago"]].map(([k, l]) => `<button class="${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
+      ${AT.f === "semnf" ? `<span class="sub">Pagou e ainda falta nota.</span>` : AT.f === "japago" ? `<span class="sub">Sem pagamento no dia: retorno ou já estava pago.</span>` : ""}
+      ${v.length ? dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmmaa(dd)}`}</div><div class="lst">${v.filter((r) => r.data === dd).map((r) => { const nf = nfResumo(r.nf, r.valor), t = r.paciente_id ? "button" : "div";
+        return `<${t} class="it" ${r.paciente_id ? `data-pac="${r.paciente_id}"` : ""}><span class="l1"><span class="nm">${esc(r.nome)}</span><span class="vl">${Number(r.valor) > 0 ? brl(r.valor) : ""}</span></span>
+        <span class="l2"><span class="sub">${esc(cap((r.procedimentos || []).join(", "))) || "Sem procedimento"}</span>${nf[0] === "Não se aplica" ? "" : `<span class="chip ${nf[1]}">${esc(nf[0])}</span>`}</span>
+        <span class="sub" style="display:block">${junta(esc(PAG[r.pagamento] || r.pagamento || ""), esc(cap(r.origem || "")))}</span>${r.obs ? `<span class="sub" style="display:block">${esc(r.obs)}</span>` : ""}</${t}>`; }).join("")}</div>`).join("") : `<div class="card"><p class="empty">Nenhum atendimento aqui.</p></div>`}`;
     document.querySelectorAll("[data-ff]").forEach((x) => x.onclick = () => { AT.f = x.dataset.ff; desenhar(); });
-    document.querySelectorAll("tr[data-pac]").forEach((x) => x.onclick = () => { if (x.dataset.pac) location.hash = "#pacientes/" + x.dataset.pac; });
+    document.querySelectorAll("[data-pac]").forEach((x) => x.onclick = () => { PC.volta = "#atendimentos"; location.hash = "#pacientes/" + x.dataset.pac; });
   };
   $("#q").oninput = (e) => { AT.q = e.target.value; desenhar(); };
   desenhar();
@@ -425,38 +443,44 @@ async function telaPacientes() {
   const id = Number(location.hash.split("/")[1] || 0);
   if (id) return fichaPaciente(id);
   const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Cadastro do Amigo + atendimentos + notas</span><h1>Pacientes</h1></div></div>
-    <section class="card"><label class="f">Buscar por nome ou celular<input type="search" id="q" value="${esc(PC.q)}" placeholder="Ex.: Leila ou 11 9..."></label></section><div id="lista" class="load">Carregando…</div>`;
-  let t;
+  PC.volta = null;
+  T.innerHTML = `<div class="topo"><h1>Pacientes</h1></div><div class="nf"><input type="search" id="q" value="${esc(PC.q)}" placeholder="Buscar por nome ou celular" aria-label="Buscar paciente"><div id="lista" class="load">Carregando…</div></div>`;
+  let t, vez = 0;
   const buscar = async () => {
+    const eu = ++vez;
     try {
-      const it = (await api("pacientes", { q: PC.q })).itens || [];
-      $("#lista").outerHTML = `<section class="card" id="lista">${PC.q ? "" : `<p class="sub" style="margin:0 0 8px">Atendidas mais recentemente</p>`}${it.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Paciente</th><th>Celular</th><th class="num">Atendimentos</th>${ADM() ? `<th class="num">Total pago</th>` : ""}<th>Última visita</th><th>Como conheceu</th></tr></thead><tbody>
-      ${it.map((p) => `<tr class="click" data-id="${p.id}"><td data-l="Paciente"><b>${esc(p.nome)}</b></td><td data-l="Celular">${esc(p.celular || "")}</td><td class="num" data-l="Atendimentos">${p.atendimentos || 0}</td>
-        ${ADM() ? `<td class="num" data-l="Total pago">${brl(p.total_pago || 0)}</td>` : ""}<td data-l="Última visita">${ddmmaa(p.ultima_visita)}</td><td data-l="Como conheceu">${esc(cap(p.primeira_origem || ""))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Ninguém encontrado.</p>`}</section>`;
-      document.querySelectorAll("tr[data-id]").forEach((x) => x.onclick = () => location.hash = "#pacientes/" + x.dataset.id);
-    } catch (e) { const l = $("#lista"); if (l) l.outerHTML = `<p class="err" id="lista">${esc(e.message)}</p>`; }
+      const it = (await api("pacientes", { q: PC.q })).itens || [], l = $("#lista");
+      if (eu !== vez || !l) return;
+      l.className = "nf"; l.innerHTML = `${PC.q ? "" : `<div class="dia">Atendidas mais recentemente</div>`}${it.length ? `<div class="lst">${it.map((p) => `<button class="it" data-id="${p.id}"><span class="l1"><span class="nm">${esc(p.nome)}</span>${ADM() ? `<span class="vl">${brl(p.total_pago || 0)}</span>` : ""}</span>
+        <span class="sub" style="display:block">${junta(p.atendimentos ? `${p.atendimentos} atendimento${p.atendimentos === 1 ? "" : "s"}` : "Sem atendimento", p.ultima_visita ? `última visita ${ddmmaa(p.ultima_visita)}` : "")}</span><span class="sub" style="display:block">${junta(esc(p.celular || ""), esc(cap(p.primeira_origem || "")))}</span></button>`).join("")}</div>` : `<div class="card"><p class="empty">Ninguém encontrado.</p></div>`}`;
+      document.querySelectorAll("[data-id]").forEach((x) => x.onclick = () => { PC.sec = "at"; location.hash = "#pacientes/" + x.dataset.id; });
+    } catch (e) { const l = $("#lista"); if (eu === vez && l) { l.className = "err"; l.textContent = e.message; } }
   };
   $("#q").oninput = (e) => { PC.q = e.target.value; clearTimeout(t); t = setTimeout(buscar, 300); };
   buscar();
 }
 async function fichaPaciente(id) {
-  const T = $("#tela");
-  T.innerHTML = `<a href="#pacientes">‹ Pacientes</a><div id="fx" class="load">Carregando…</div>`;
-  let d; try { d = await api("paciente", { id }); } catch (e) { $("#fx").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
-  const p = d.dados || {};
-  const futuros = (d.agenda || []).filter((a) => a.dia >= hoje() && a.status !== "desmarcou");
-  $("#fx").outerHTML = `<div class="top"><div><h1>${esc(p.nome || "")}</h1><span class="sub">${esc(p.celular || "sem celular")} · ${p.cpf ? "CPF no cadastro" : "sem CPF"} · ${esc(cap(p.primeira_origem || ""))}</span></div>
-    <button class="btn pri" id="emitir">Emitir nota</button></div>
-  <div class="kpis">${ADM() ? `<div class="kpi"><span>Total pago</span><b>${brl(p.total_pago || 0)}</b></div>` : ""}<div class="kpi"><span>NF emitida</span><b>${brl(d.nf_resumo?.emitido || 0)}</b><span class="sub">${d.nf_resumo?.emitidas || 0} nota${d.nf_resumo?.emitidas === 1 ? "" : "s"}${d.nf_resumo?.a_emitir_qtd ? ` · + ${brl(d.nf_resumo.a_emitir)} a emitir (${d.nf_resumo.a_emitir_qtd})` : ""}</span></div><div class="kpi"><span>Atendimentos</span><b>${p.atendimentos || 0}</b></div>
-    <div class="kpi"><span>Primeira visita</span><b>${ddmmaa(p.primeira_visita) || "-"}</b></div><div class="kpi"><span>Última visita</span><b>${ddmmaa(p.ultima_visita) || "-"}</b></div>
-    <div class="kpi"><span>Próximo horário</span><b>${futuros.length ? ddmm(futuros[futuros.length - 1].dia) + " " + futuros[futuros.length - 1].hora : "Não marcado"}</b></div></div>
-  <div class="ficha">
-    <section class="card"><h2 style="margin-bottom:8px">Atendimentos</h2>${(d.atendimentos || []).length ? `<table class="t"><tbody>${d.atendimentos.map((a) => `<tr><td>${ddmmaa(a.data)}</td><td>${esc(cap((a.procedimentos || []).join(", ")))}${a.obs ? `<div class="sub">${esc(a.obs)}</div>` : ""}</td><td class="num"><b>${brl(a.valor || 0)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nenhum.</p>`}</section>
-    <section class="card"><h2 style="margin-bottom:8px">Notas fiscais</h2>${(d.notas || []).length ? `<table class="t"><tbody>${d.notas.map((n) => `<tr><td>${n.numero ? (n.link ? `<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.numero)}</a>` : esc(n.numero)) : ""}</td><td>${esc(cap(n.tipo || ""))}${n.parcela ? ` ${esc(n.parcela)}` : ""}</td><td>${ddmmaa(n.emitida_em || n.prevista_para)}</td><td class="num">${brl(n.valor)}</td><td><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(n.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nenhuma.</p>`}</section>
-    <section class="card"><h2 style="margin-bottom:8px">Agenda (120 dias)</h2>${(d.agenda || []).length ? `<table class="t"><tbody>${d.agenda.map((a) => `<tr><td>${ddmmaa(a.dia)} ${a.hora}</td><td>${esc(a.evento || "")}</td><td><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(a.status))}</span></td></tr>`).join("")}</tbody></table>` : `<p class="empty">Nada.</p>`}</section>
-  </div>`;
-  $("#emitir").onclick = () => { NF.tab = "nova"; NF.pac = { id, nome: p.nome }; NF.linhas = null; location.hash = "#notas"; };
+  const T = $("#tela"); window.scrollTo(0, 0);
+  T.innerHTML = `<button class="volta" id="volta">‹ Voltar</button><div id="fx" class="load">Carregando…</div>`;
+  $("#volta").onclick = () => { location.hash = PC.volta || "#pacientes"; };
+  let d; try { d = await api("paciente", { id }); } catch (e) { if ($("#fx")) $("#fx").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!$("#fx")) return;
+  const p = d.dados || {}, r = d.nf_resumo || {};
+  const futuros = (d.agenda || []).filter((a) => a.dia >= hoje() && a.status !== "desmarcou"), px = futuros[futuros.length - 1];
+  const fato = (l, v, sub) => `<div><span>${l}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  const vazio = (t) => `<div class="card"><p class="empty">${t}</p></div>`;
+  const secs = [
+    ["at", "Atendimentos", (d.atendimentos || []).length, (d.atendimentos || []).length ? `<div class="lst">${d.atendimentos.map((a) => `<div class="it"><div class="l1"><span class="nm">${esc(cap((a.procedimentos || []).join(", "))) || "Sem procedimento"}</span><span class="vl">${Number(a.valor) > 0 ? brl(a.valor) : ""}</span></div><div class="sub">${junta(ddmmaa(a.data), esc(a.obs || ""))}</div></div>`).join("")}</div>` : vazio("Nenhum atendimento.")],
+    ["nf", "Notas", (d.notas || []).length, (d.notas || []).length ? `<div class="lst">${d.notas.map((n) => { const a = n.link ? "a" : "div"; return `<${a} class="it" ${n.link ? `href="${esc(n.link)}" target="_blank" rel="noopener"` : ""}><span class="l1"><span class="nm">${n.numero ? `NF ${esc(n.numero)}` : esc(cap(n.tipo || "Nota"))}</span><span class="vl">${brl(n.valor)}</span></span><span class="l2"><span class="sub">${junta(ddmmaa(n.emitida_em || n.prevista_para), esc(cap(n.tipo || "")), n.parcela ? `nota ${esc(n.parcela)}` : "", n.link ? "abrir ›" : "")}</span><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(String(n.status || "").replace(/_/g, " ")))}</span></span></${a}>`; }).join("")}</div>` : vazio("Nenhuma nota.")],
+    ["ag", "Agenda", (d.agenda || []).length, (d.agenda || []).length ? `<div class="lst">${d.agenda.map((a) => `<div class="it"><div class="l1"><span class="nm">${SEM[dow(a.dia)]} ${ddmmaa(a.dia)} às ${a.hora}</span><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(String(a.status || "").replace(/_/g, " ")))}</span></div><div class="sub">${esc(a.evento || "")}</div></div>`).join("")}</div>` : vazio("Nada na agenda.")]];
+  if (!PC.sec) PC.sec = "at";
+  $("#fx").className = ""; $("#fx").style.cssText = "display:flex;flex-direction:column;gap:14px";
+  $("#fx").innerHTML = `<div class="topo" style="align-items:flex-start;max-width:none"><div style="min-width:0"><h1>${esc(p.nome || "")}</h1><span class="sub">${junta(esc(p.celular || "sem celular"), p.cpf ? "CPF no cadastro" : "sem CPF", esc(cap(p.primeira_origem || "")))}</span></div><button class="btn pri" id="emitir">+ Emitir nota</button></div>
+  <div class="fatos">${ADM() ? fato("Total pago", brl(p.total_pago || 0)) : ""}${fato("NF emitida", brl(r.emitido || 0), `${r.emitidas || 0} nota${r.emitidas === 1 ? "" : "s"}`)}${r.a_emitir_qtd ? fato("A emitir", brl(r.a_emitir), `${r.a_emitir_qtd} nota${r.a_emitir_qtd === 1 ? "" : "s"}`) : ""}${fato("Atendimentos", p.atendimentos || 0)}${fato("Última visita", ddmmaa(p.ultima_visita) || "-", p.primeira_visita ? `1ª em ${ddmmaa(p.primeira_visita)}` : "")}${fato("Próximo horário", px ? `${ddmm(px.dia)} às ${px.hora}` : "Não marcado")}</div>
+  <div class="seg soc" role="group" aria-label="Seção">${secs.map(([k, l, n]) => `<button style="flex:1" data-sec="${k}" class="${PC.sec === k ? "on" : ""}">${l} (${n})</button>`).join("")}</div>
+  <div class="secs">${secs.map(([k, l, , corpo]) => `<section data-sc="${k}" class="${PC.sec === k ? "sel" : ""}"><h2>${l}</h2>${corpo}</section>`).join("")}</div>`;
+  document.querySelectorAll("[data-sec]").forEach((b) => b.onclick = () => { PC.sec = b.dataset.sec; document.querySelectorAll("[data-sec]").forEach((x) => x.classList.toggle("on", x === b)); document.querySelectorAll("[data-sc]").forEach((x) => x.classList.toggle("sel", x.dataset.sc === PC.sec)); });
+  $("#emitir").onclick = () => { NF.tab = "nova"; NF.de0 = "pend"; NF.ficha = id; NF.pac = { id, nome: p.nome }; NF.linhas = null; location.hash = "#notas"; };
 }
 
 // ---------- NOTAS ----------
@@ -476,10 +500,10 @@ async function telaNotas() {
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { NF.tab = b.dataset.t; telaNotas(); });
   if ($("#nova")) $("#nova").onclick = () => {
     if (NF.tab === "pac") NF.prog = { tipo: "consulta", recibo: true, zap: null, obs: "", at: "", pessoas: [pessoaNova()] };
-    else { NF.de0 = NF.tab; NF.tab = "nova"; }
+    else { NF.de0 = NF.tab; NF.tab = "nova"; NF.ficha = null; }
     telaNotas();
   };
-  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") NF.tab = NF.de0 || "pend"; NF.prog = null; NF.edit = null; telaNotas(); };
+  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") { NF.tab = NF.de0 || "pend"; if (NF.ficha) { const f = NF.ficha; NF.ficha = null; location.hash = "#pacientes/" + f; return; } } NF.prog = null; NF.edit = null; telaNotas(); };
   try { await ({ pend: nfPendentes, pac: nfPacotes, emit: nfEmitidas, nova: nfNova })[NF.tab](); } catch (e) { const x = $("#nf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 const junta = (...x) => x.filter(Boolean).join(" · ");
@@ -913,21 +937,20 @@ async function nfForm() {
     try {
       const r = await api("nf_emitir", {}, { paciente_id: NF.pac.id, chave: uuid(), whatsapp: NF.zap, itens: NF.linhas.map((l) => ({ ...l, data: l.tipo === "consulta" ? l.data : null })) });
       toast(r.repetido ? "Já tinha sido enviada" : `${r.aprovadas} nota(s) enviadas para emissão`);
-      NF.linhas = null; NF.zap = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
+      NF.linhas = null; NF.zap = null; NF.ficha = null; NF.tab = "emit"; NF.de = somaDias(hoje(), -14); NF.ate = hoje(); setTimeout(telaNotas, 1200);
     } catch (e) { toast(e.message); $("#emt").disabled = false; }
   };
 }
 
 // ---------- ESTOQUE ----------
-const ES = { tab: "atual", cat: "todas", f: "todos", mlq: "", mlcat: "clinica", hdias: 90, htipo: "todos" };
+const ES = { tab: "atual", cat: "todas", f: "todos", q: "", mlv: "prod", mlq: "", mlcat: "clinica", hdias: 90, htipo: "todos" };
 const CAT = { injetaveis: "Injetáveis", descartaveis: "Descartáveis", anestesicos: "Anestésicos", medicamentos: "Medicamentos e soluções", dermocosmeticos: "Dermocosméticos", insumos: "Insumos", escritorio: "Escritório" };
 const SIT = { comprar: ["Comprar", "c-err"], acabou: ["Acabou", "c-err"], atencao: ["Acabando", "c-warn"], contar: ["Contar", "c-info"], sem_minimo: ["Sem mínimo", "c-gray"], ok: ["Ok", "c-ok"] };
 let ML = null;
 async function telaEstoque() {
   const T = $("#tela");
-  T.innerHTML = `<div class="top"><div><span class="sub">Entradas, baixas e contagem são feitas no <a href="estoque.html">app de estoque</a></span><h1>Estoque</h1></div>
-    <button class="btn pri" id="novo">+ Adicionar produto</button></div>
-    <div class="tabs" role="tablist">${[["atual", "Estoque atual"], ["compras", "Lista de compras"], ["validade", "Validades"], ["hist", "Histórico"], ["ml", "Mercado Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
+  T.innerHTML = `<div class="topo"><h1>Estoque</h1><button class="btn pri" id="novo">+ Produto</button></div>
+    <div class="tabs fixas" role="tablist">${[["atual", "Atual"], ["compras", "Comprar"], ["validade", "Validade"], ["hist", "Histórico"], ["ml", "M. Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
     <div id="es" class="load">Carregando…</div>`;
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { ES.tab = b.dataset.t; telaEstoque(); });
   $("#novo").onclick = novoProduto;
@@ -940,37 +963,41 @@ async function telaEstoque() {
 }
 function estAtual(d) {
   const ps = d.produtos || [];
-  const n = (k) => ps.filter((p) => (k === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === k)).length;
-  const v = ps.filter((p) => (ES.cat === "todas" || p.categoria === ES.cat) && (ES.f === "todos" || (ES.f === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === ES.f)));
-  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
-  <div class="kpis">${[["comprar", "Comprar agora"], ["atencao", "Acabando (menos de 14 dias)"], ["sem_minimo", "Sem mínimo definido"], ["contar", "Nunca contados"]].map(([k, l]) => `<button class="kpi" style="text-align:left;cursor:pointer;${ES.f === k ? "outline:2px solid var(--acc)" : ""}" data-sf="${k}"><span>${l}</span><b>${n(k)}</b></button>`).join("")}</div>
-  <div class="row"><button class="pill ${ES.cat === "todas" ? "on" : ""}" data-c="todas">Todas (${ps.length})</button>${Object.entries(CAT).map(([k, l]) => `<button class="pill ${ES.cat === k ? "on" : ""}" data-c="${k}">${l} (${ps.filter((p) => p.categoria === k).length})</button>`).join("")}
-    ${ES.f !== "todos" ? `<button class="pill" data-sf="todos">✕ limpar filtro</button>` : ""}</div>
-  <section class="card">${v.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Em estoque</th><th>Mínimo</th><th>Dura</th><th>Última entrada</th><th>Situação</th></tr></thead><tbody>
-  ${v.map((p) => { const s = SIT[p.situacao] || [p.situacao, "c-gray"]; return `<tr${["comprar", "acabou"].includes(p.situacao) ? ` style="background:#FDF4F2"` : ""}><td data-l="Produto"><b>${esc(p.nome)}</b>${p.fornecedor ? `<div class="sub">${esc(p.fornecedor)}</div>` : ""}</td><td data-l="Categoria">${esc(CAT[p.categoria] || p.categoria)}</td>
-    <td class="num" data-l="Em estoque"><b>${p.tem_registro ? num(p.saldo) : "?"}</b> <span class="sub">${esc(p.unidade)}</span></td>
-    <td data-l="Mínimo"><input type="number" min="0" step="any" data-min="${p.produto_id}" value="${p.minimo ?? ""}" placeholder="definir" style="width:90px" aria-label="Mínimo de ${esc(p.nome)}"></td>
-    <td data-l="Dura">${p.cobertura_dias != null ? p.cobertura_dias + " dias" : ""}</td><td data-l="Última entrada">${ddmmaa(p.ultima_entrada)}</td><td data-l="Situação"><span class="chip ${s[1]}">${s[0]}</span></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">Nada neste filtro.</p>`}</section></div>`;
-  document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { ES.cat = b.dataset.c; estAtual(d); });
-  document.querySelectorAll("[data-sf]").forEach((b) => b.onclick = () => { ES.f = ES.f === b.dataset.sf ? "todos" : b.dataset.sf; estAtual(d); });
-  document.querySelectorAll("[data-min]").forEach((i) => i.onchange = async () => {
-    try { await api("minimo", {}, { produto_id: Number(i.dataset.min), minimo: i.value === "" ? null : Number(i.value) }); toast("Mínimo salvo"); telaEstoque(); } catch (e) { toast(e.message); }
-  });
+  const bate = (p, k) => k === "todos" || (k === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === k);
+  const naCat = (p) => ES.cat === "todas" || p.categoria === ES.cat;
+  $("#es").outerHTML = `<div id="es" class="nf"><span class="sub">Entrada, baixa e contagem são feitas no <a href="estoque.html">app de estoque</a>. Toque no produto para mudar o mínimo.</span>
+    <input type="search" id="eq" value="${esc(ES.q)}" placeholder="Buscar produto" aria-label="Buscar produto">
+    <div class="g2"><label class="f">Situação<select id="ef"></select></label><label class="f">Categoria<select id="ec"></select></label></div><div id="el"></div></div>`;
+  const lista = () => {
+    const b = ES.q.trim().toLowerCase();
+    $("#ef").innerHTML = [["todos", "Todas"], ["comprar", "Comprar agora"], ["atencao", "Acabando"], ["sem_minimo", "Sem mínimo"], ["contar", "Nunca contados"], ["ok", "Ok"]].map(([k, l]) => `<option value="${k}" ${ES.f === k ? "selected" : ""}>${l} (${ps.filter((p) => naCat(p) && bate(p, k)).length})</option>`).join("");
+    $("#ec").innerHTML = [["todas", "Todas"], ...Object.entries(CAT)].map(([k, l]) => `<option value="${k}" ${ES.cat === k ? "selected" : ""}>${l} (${ps.filter((p) => k === "todas" || p.categoria === k).length})</option>`).join("");
+    const v = ps.filter((p) => naCat(p) && bate(p, ES.f) && (!b || `${p.nome} ${p.fornecedor || ""}`.toLowerCase().includes(b)));
+    $("#el").innerHTML = v.length ? `<div class="lst">${v.map((p) => { const s = SIT[p.situacao] || [p.situacao, "c-gray"]; return `<button class="it" data-prod="${p.produto_id}"><span class="l1"><span class="nm">${esc(p.nome)}</span><span class="vl">${p.tem_registro ? num(p.saldo) : "?"} <span class="sub" style="font-weight:500">${esc(p.unidade)}</span></span></span>
+      <span class="l2"><span class="sub">${junta(p.minimo != null ? `mínimo ${num(p.minimo)}` : "", p.cobertura_dias != null ? `dura ${p.cobertura_dias} dias` : "", esc(p.fornecedor || "")) || esc(CAT[p.categoria] || p.categoria)}</span><span class="chip ${s[1]}">${s[0]}</span></span></button>`; }).join("")}</div>` : `<div class="card"><p class="empty">Nada neste filtro.</p></div>`;
+    document.querySelectorAll("[data-prod]").forEach((x) => x.onclick = async () => {
+      const p = ps.find((y) => String(y.produto_id) === x.dataset.prod);
+      const r = await confirmar(p.nome, `<p class="sub" style="margin:0 0 12px">${junta(esc(CAT[p.categoria] || p.categoria), `tem ${p.tem_registro ? num(p.saldo) : "?"} ${esc(p.unidade)}`, p.ultima_entrada ? `última entrada ${ddmmaa(p.ultima_entrada)}` : "sem entrada registrada", p.ultima_contagem ? `contado em ${ddmmaa(p.ultima_contagem)}` : "nunca contado")}</p><label class="f">Mínimo para avisar de comprar (${esc(p.unidade)})<input type="number" inputmode="decimal" min="0" step="any" name="minimo" value="${p.minimo ?? ""}" placeholder="Sem mínimo"></label>`, "Salvar mínimo");
+      if (!r || String(r.minimo) === String(p.minimo ?? "")) return;
+      try { await api("minimo", {}, { produto_id: p.produto_id, minimo: r.minimo === "" ? null : Number(r.minimo) }); toast("Mínimo salvo"); const n = await api("estoque"); if ($("#el")) { ps.splice(0, ps.length, ...(n.produtos || [])); lista(); } } catch (e) { toast(e.message); }
+    });
+  };
+  $("#eq").oninput = (e) => { ES.q = e.target.value; lista(); };
+  $("#ef").onchange = (e) => { ES.f = e.target.value; lista(); };
+  $("#ec").onchange = (e) => { ES.cat = e.target.value; lista(); };
+  lista();
 }
 function estCompras(d) {
   const ps = (d.produtos || []).filter((p) => ["comprar", "acabou", "atencao"].includes(p.situacao));
   const porF = {}; ps.forEach((p) => (porF[p.fornecedor || "Sem fornecedor"] ||= []).push(p));
-  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">${ps.length ? Object.entries(porF).map(([f, it]) => `<section class="card"><h2 style="margin-bottom:8px">${esc(f)}</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th class="num">Tem</th><th class="num">Mínimo</th><th class="num">Sugestão de compra</th><th>Situação</th></tr></thead><tbody>
-    ${it.map((p) => { const s = SIT[p.situacao]; const fat = Number(p.fator_compra) || 1; const sug = Number(p.sugerido || 0);
-      return `<tr><td data-l="Produto"><b>${esc(p.nome)}</b></td><td class="num" data-l="Tem">${num(p.saldo)} ${esc(p.unidade)}</td><td class="num" data-l="Mínimo">${p.minimo ?? "-"}</td>
-      <td class="num" data-l="Sugestão de compra"><b>${sug ? (p.unidade_compra && fat > 1 ? `${Math.ceil(sug / fat)} ${esc(p.unidade_compra)}` : `${num(sug)} ${esc(p.unidade)}`) : "-"}</b></td><td data-l="Situação"><span class="chip ${s[1]}">${s[0]}</span></td></tr>`; }).join("")}</tbody></table></div></section>`).join("")
-    : `<section class="card"><p class="empty">Nada para comprar agora. A lista depende de dois passos: definir o mínimo de cada produto (aba Estoque atual) e registrar entradas e contagem no app de estoque.</p></section>`}</div>`;
+  $("#es").outerHTML = `<div id="es" class="nf">${ps.length ? `<span class="sub">À direita, a sugestão de compra.</span>${Object.entries(porF).map(([f, it]) => `<div class="dia">${esc(f)}</div><div class="lst">${it.map((p) => { const s = SIT[p.situacao]; const fat = Number(p.fator_compra) || 1; const sug = Number(p.sugerido || 0);
+      return `<div class="it"><div class="l1"><span class="nm">${esc(p.nome)}</span><span class="vl">${sug ? (p.unidade_compra && fat > 1 ? `${Math.ceil(sug / fat)} ${esc(p.unidade_compra)}` : `${num(sug)} ${esc(p.unidade)}`) : "-"}</span></div><div class="l2"><span class="sub">tem ${num(p.saldo)} ${esc(p.unidade)} · ${p.minimo != null ? `mínimo ${num(p.minimo)}` : "sem mínimo"}</span><span class="chip ${s[1]}">${s[0]}</span></div></div>`; }).join("")}</div>`).join("")}`
+    : `<div class="card"><p class="empty">Nada para comprar agora. A lista depende de dois passos: definir o mínimo de cada produto (aba Atual) e registrar entradas e contagem no app de estoque.</p></div>`}</div>`;
 }
 function estValidade(d) {
   const ls = (d.lotes || []).filter((l) => Number(l.saldo) > 0 && l.validade);
-  $("#es").outerHTML = `<section class="card" id="es">${ls.length ? `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th class="num">Saldo</th><th>Situação</th></tr></thead><tbody>
-    ${ls.map((l) => `<tr><td data-l="Produto"><b>${esc(l.nome)}</b></td><td data-l="Lote">${esc(l.lote || "")}</td><td data-l="Validade">${ddmmaa(l.validade)}</td><td class="num" data-l="Saldo">${num(l.saldo)}</td>
-      <td data-l="Situação"><span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">Nenhum lote registrado ainda. Lote e validade entram pelo app de estoque, na chegada de injetáveis e anestésicos.</p>`}</section>`;
+  $("#es").outerHTML = `<div class="nf" id="es">${ls.length ? `<div class="lst">${ls.map((l) => `<div class="it"><div class="l1"><span class="nm">${esc(l.nome)}</span><span class="vl">${ddmmaa(l.validade)}</span></div><div class="l2"><span class="sub">${junta(l.lote ? `lote ${esc(l.lote)}` : "", `saldo ${num(l.saldo)}`)}</span>
+      <span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></div></div>`).join("")}</div>` : `<div class="card"><p class="empty">Nenhum lote registrado ainda. Lote e validade entram pelo app de estoque, na chegada de injetáveis e anestésicos.</p></div>`}</div>`;
 }
 const HT = { contagem: ["Contagem", "c-ok"], entrada: ["Entrada", "c-ok"], uso: ["Uso", "c-warn"], descarte: ["Descarte", "c-err"], vencido: ["Vencido", "c-err"], ajuste: ["Ajuste", ""] };
 const quandoH = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
@@ -979,47 +1006,46 @@ async function estHist() {
   const ev = (await api("estoque_historico", { dias: ES.hdias })).eventos || [];
   const v = ev.filter((e) => ES.htipo === "todos" || (ES.htipo === "baixa" ? ["uso", "descarte", "vencido"].includes(e.tipo) : e.tipo === ES.htipo));
   const n = (t) => ev.filter((e) => t === "baixa" ? ["uso", "descarte", "vencido"].includes(e.tipo) : e.tipo === t).length;
+  const li = (a, b) => `<div class="li"><div>${a}</div>${b}</div>`;
   const corpo = (e) => {
     const it = e.itens || [];
-    if (e.tipo === "contagem") return `<div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th class="num">Sistema tinha</th><th class="num">Contou</th><th class="num">Diferença</th></tr></thead><tbody>
-      ${it.map((i) => { const d = Number(i.contado) - Number(i.esperado); return `<tr><td data-l="Produto"><b>${esc(i.nome)}</b> <span class="sub">${esc(i.unidade || "")}</span></td><td class="num" data-l="Sistema tinha">${num(i.esperado)}</td><td class="num" data-l="Contou"><b>${num(i.contado)}</b></td><td class="num" data-l="Diferença">${d ? `<span class="chip ${d < 0 ? "c-err" : "c-warn"}">${sinal(d)}</span>` : `<span class="sub">igual</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
-    if (e.tipo === "entrada") return `<p class="sub" style="margin:0 0 6px">${[e.fornecedor, e.nf ? `NF ${esc(e.nf)}` : "sem número de NF", e.foto ? "com foto da nota" : "sem foto", e.valor != null ? brl(e.valor, true) : "", e.bonificacao ? "bonificação" : ""].filter(Boolean).map(esc).join(" · ")}</p>
-      <ul style="margin:0;padding-left:18px">${it.map((i) => `<li><b>${sinal(i.quantidade)} ${esc(i.unidade || "")}</b> ${esc(i.nome)}${i.lote ? ` <span class="sub">lote ${esc(i.lote)}${i.validade ? `, val. ${ddmmaa(i.validade)}` : ""}</span>` : ""}</li>`).join("")}</ul>`;
-    return `<ul style="margin:0;padding-left:18px">${it.map((i) => `<li><b>${sinal(i.quantidade)} ${esc(i.unidade || "")}</b> ${esc(i.nome)}${i.lote ? ` <span class="sub">lote ${esc(i.lote)}</span>` : ""}${e.paciente ? ` <span class="sub">· ${esc(e.paciente)}</span>` : ""}${e.pelo_fechamento ? ` <span class="sub">· pelo app de fechamento</span>` : ""}</li>`).join("")}</ul>`;
+    if (e.tipo === "contagem") return it.map((i) => { const d = Number(i.contado) - Number(i.esperado); return li(`${esc(i.nome)}<div class="sub">sistema tinha ${num(i.esperado)}, contou <b>${num(i.contado)}</b> ${esc(i.unidade || "")}</div>`, d ? `<span class="chip ${d < 0 ? "c-err" : "c-warn"}">${sinal(d)}</span>` : `<span class="sub">igual</span>`); }).join("");
+    const cab = e.tipo === "entrada" ? `<p class="sub" style="margin:0 0 8px">${[e.fornecedor, e.nf ? `NF ${e.nf}` : "sem número de NF", e.foto ? "com foto da nota" : "sem foto", e.valor != null ? brl(e.valor, true) : "", e.bonificacao ? "bonificação" : ""].filter(Boolean).map(esc).join(" · ")}</p>` : "";
+    return cab + it.map((i) => li(`${esc(i.nome)}<div class="sub">${junta(i.lote ? `lote ${esc(i.lote)}` : "", i.validade ? `val. ${ddmmaa(i.validade)}` : "", e.tipo !== "entrada" && e.paciente ? esc(e.paciente) : "", e.tipo !== "entrada" && e.pelo_fechamento ? "pelo app de fechamento" : "")}</div>`, `<b style="white-space:nowrap">${sinal(i.quantidade)} <span class="sub">${esc(i.unidade || "")}</span></b>`)).join("");
   };
-  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
-    <section class="card row" style="align-items:flex-end"><label class="f">Período<select id="hd">${[[7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [365, "12 meses"]].map(([d, l]) => `<option value="${d}" ${ES.hdias === d ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <div class="row">${[["todos", `Tudo (${ev.length})`], ["contagem", `Contagens (${n("contagem")})`], ["entrada", `Entradas (${n("entrada")})`], ["baixa", `Baixas (${n("baixa")})`], ["ajuste", `Ajustes (${n("ajuste")})`]].map(([k, l]) => `<button class="pill ${ES.htipo === k ? "on" : ""}" data-ht="${k}">${l}</button>`).join("")}</div></section>
-    ${v.length ? v.map((e) => `<section class="card"><div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:8px"><h2 style="margin:0"><span class="chip ${(HT[e.tipo] || ["", ""])[1]}">${(HT[e.tipo] || [e.tipo])[0]}</span> ${quandoH(e.quando)}</h2>
-      <span class="sub">${e.tipo === "contagem" ? `${(e.itens || []).length} ${(e.itens || []).length === 1 ? "item contado" : "itens contados"}` : e.tipo === "entrada" && e.data ? `chegou em ${ddmmaa(e.data)}` : ""}${e.obs ? ` · ${esc(e.obs)}` : ""}</span></div>${corpo(e)}</section>`).join("")
-      : `<section class="card"><p class="empty">Nada registrado nesse período.</p></section>`}</div>`;
+  if (!$("#es")) return;
+  $("#es").outerHTML = `<div id="es" class="nf"><div class="g2"><label class="f">Período<select id="hd">${[[7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [365, "12 meses"]].map(([d, l]) => `<option value="${d}" ${ES.hdias === d ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="f">Mostrar<select id="ht">${[["todos", `Tudo (${ev.length})`], ["contagem", `Contagens (${n("contagem")})`], ["entrada", `Entradas (${n("entrada")})`], ["baixa", `Baixas (${n("baixa")})`], ["ajuste", `Ajustes (${n("ajuste")})`]].map(([k, l]) => `<option value="${k}" ${ES.htipo === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    ${v.length ? v.map((e) => { const q = (e.itens || []).length; return `<details class="cx" ${q <= 3 ? "open" : ""}><summary><span class="chip ${(HT[e.tipo] || ["", "c-gray"])[1] || "c-gray"}">${(HT[e.tipo] || [e.tipo])[0]}</span><span>${quandoH(e.quando)}<span class="sub" style="display:block;font-weight:400">${junta(`${q} ${q === 1 ? "item" : "itens"}`, e.tipo === "entrada" && e.data ? `chegou em ${ddmmaa(e.data)}` : "", esc(e.obs || ""))}</span></span></summary>${corpo(e)}</details>`; }).join("")
+      : `<div class="card"><p class="empty">Nada registrado nesse período.</p></div>`}</div>`;
   $("#hd").onchange = (x) => { ES.hdias = Number(x.target.value); estHist(); };
-  document.querySelectorAll("[data-ht]").forEach((b) => b.onclick = () => { ES.htipo = b.dataset.ht; estHist(); });
+  $("#ht").onchange = (x) => { ES.htipo = x.target.value; estHist(); };
 }
 const ML_CLINICA = ["Clínica: descartáveis e insumos", "Clínica: equipamentos e apoio", "Limpeza e higiene", "Café, chá e copa", "Escritório e impressão", "Dermocosméticos e beleza", "Farmácia e suplementos"];
 async function estML() {
   if (!ML) ML = ((await api("compras_ml")).itens || []).sort((x, y) => String(y.data || "").localeCompare(String(x.data || "")));
+  if (!$("#es") || ES.tab !== "ml") return;
   const cats = [...new Set(ML.map((c) => c.categoria).filter(Boolean))].sort();
-  const b = ES.mlq.trim().toLowerCase();
-  const v = ML.filter((c) => c.situacao !== "Reembolsado" && (ES.mlcat === "todas" || (ES.mlcat === "clinica" ? ML_CLINICA.includes(c.categoria) : c.categoria === ES.mlcat))
-    && (!b || (c.titulo || "").toLowerCase().includes(b) || (c.item || "").toLowerCase().includes(b)));
-  const ag = {}; v.forEach((c) => { const k = c.item || c.titulo; const a = (ag[k] ||= { item: k, cat: c.categoria, n: 0, qtd: 0, un: 0, total: 0, ult: null, ultv: null, unidade: c.unidade, prod: c.produto_id });
-    a.n++; a.qtd += Number(c.qtd || 0); a.un += Number(c.qtd || 0) * Number(c.un || 1); a.total += Number(c.valor || 0);
-    if (c.data && (!a.ult || c.data > a.ult)) { a.ult = c.data; a.ultv = c.valor != null && c.qtd ? Number(c.valor) / Number(c.qtd) : null; } });
-  const lista = Object.values(ag).sort((x, y) => y.total - x.total);
-  const ano = somaDias(hoje(), -365); const tot12 = v.filter((c) => c.data && c.data >= ano).reduce((t, c) => t + Number(c.valor || 0), 0);
-  $("#es").outerHTML = `<div id="es" style="display:flex;flex-direction:column;gap:12px">
-    <section class="card row" style="align-items:flex-end"><label class="f" style="flex:1 1 220px">Buscar produto<input type="search" id="mq" value="${esc(ES.mlq)}" placeholder="Ex.: seringa, luva"></label>
-    <label class="f">Categoria<select id="mc"><option value="clinica" ${ES.mlcat === "clinica" ? "selected" : ""}>Só da clínica</option><option value="todas" ${ES.mlcat === "todas" ? "selected" : ""}>Todas as compras</option>${cats.map((c) => `<option ${ES.mlcat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></section>
-    <div class="kpis"><div class="kpi"><span>Itens comprados (pedidos)</span><b>${v.length}</b></div>${ADM() ? `<div class="kpi"><span>Gasto no período todo</span><b>${brl(v.reduce((t, c) => t + Number(c.valor || 0), 0))}</b></div><div class="kpi"><span>Últimos 12 meses</span><b>${brl(tot12)}</b></div>` : ""}<div class="kpi"><span>Produtos diferentes</span><b>${lista.length}</b></div></div>
-    <section class="card"><h2 style="margin-bottom:8px">Por produto</h2><div class="tw"><table class="t cards"><thead><tr><th>Produto</th><th>Categoria</th><th class="num">Compras</th><th class="num">Embalagens</th>${ADM() ? `<th class="num">Total gasto</th>` : ""}<th>Última compra</th>${ADM() ? `<th class="num">Último preço</th>` : ""}</tr></thead><tbody>
-    ${lista.slice(0, 150).map((a) => `<tr><td data-l="Produto"><b>${esc(a.item)}</b>${a.prod ? ` <span class="chip c-ok">no estoque</span>` : ""}</td><td data-l="Categoria">${esc(a.cat || "")}</td><td class="num" data-l="Compras">${a.n}</td><td class="num" data-l="Embalagens">${num(a.qtd)}</td>
-      ${ADM() ? `<td class="num" data-l="Total gasto"><b>${brl(a.total)}</b></td>` : ""}<td data-l="Última compra">${ddmmaa(a.ult)}</td>${ADM() ? `<td class="num" data-l="Último preço">${a.ultv != null ? brl(a.ultv, true) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>
-    ${lista.length > 150 ? `<p class="sub">Mostrando os 150 maiores gastos. Use a busca para achar o resto.</p>` : ""}</section>
-    <section class="card"><h2 style="margin-bottom:8px">Pedidos mais recentes</h2><div class="tw"><table class="t cards"><thead><tr><th>Data</th><th>Anúncio</th><th class="num">Qtd</th>${ADM() ? `<th class="num">Valor</th>` : ""}</tr></thead><tbody>
-    ${v.filter((c) => c.data).slice(0, 40).map((c) => `<tr><td data-l="Data">${ddmmaa(c.data)}</td><td data-l="Anúncio">${esc(c.titulo || "")}</td><td class="num" data-l="Qtd">${c.qtd ?? ""}</td>${ADM() ? `<td class="num" data-l="Valor">${brl(c.valor, true)}</td>` : ""}</tr>`).join("")}</tbody></table></div></section></div>`;
-  let t; $("#mq").oninput = (e) => { ES.mlq = e.target.value; clearTimeout(t); t = setTimeout(() => { const pos = e.target.selectionStart; estML().then(() => { const i = $("#mq"); i.focus(); i.setSelectionRange(pos, pos); }); }, 300); };
-  $("#mc").onchange = (e) => { ES.mlcat = e.target.value; estML(); };
+  $("#es").outerHTML = `<div id="es" class="nf"><input type="search" id="mq" value="${esc(ES.mlq)}" placeholder="Buscar compra. Ex.: seringa, luva" aria-label="Buscar compra">
+    <select id="mc" aria-label="Categoria"><option value="clinica" ${ES.mlcat === "clinica" ? "selected" : ""}>Só da clínica</option><option value="todas" ${ES.mlcat === "todas" ? "selected" : ""}>Todas as compras</option>${cats.map((c) => `<option ${ES.mlcat === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select><div id="mll" class="nf"></div></div>`;
+  const lista = () => {
+    const b = ES.mlq.trim().toLowerCase();
+    const v = ML.filter((c) => c.situacao !== "Reembolsado" && (ES.mlcat === "todas" || (ES.mlcat === "clinica" ? ML_CLINICA.includes(c.categoria) : c.categoria === ES.mlcat))
+      && (!b || (c.titulo || "").toLowerCase().includes(b) || (c.item || "").toLowerCase().includes(b)));
+    const ag = {}; v.forEach((c) => { const k = c.item || c.titulo; const a = (ag[k] ||= { item: k, cat: c.categoria, n: 0, qtd: 0, total: 0, ult: null, ultv: null, prod: c.produto_id });
+      a.n++; a.qtd += Number(c.qtd || 0); a.total += Number(c.valor || 0);
+      if (c.data && (!a.ult || c.data > a.ult)) { a.ult = c.data; a.ultv = c.valor != null && c.qtd ? Number(c.valor) / Number(c.qtd) : null; } });
+    const ls = Object.values(ag).sort((x, y) => y.total - x.total);
+    const ano = somaDias(hoje(), -365), tot12 = v.filter((c) => c.data && c.data >= ano).reduce((t, c) => t + Number(c.valor || 0), 0), ped = v.filter((c) => c.data).slice(0, 40);
+    $("#mll").innerHTML = `${ADM() ? `<div class="fatos"><div><span>Últimos 12 meses</span><b>${brl(tot12)}</b></div><div><span>Período todo</span><b>${brl(v.reduce((t, c) => t + Number(c.valor || 0), 0))}</b></div></div>` : ""}
+      <div class="seg" role="group" aria-label="Ver"><button data-mv="prod" class="${ES.mlv === "prod" ? "on" : ""}">Por produto (${ls.length})</button><button data-mv="ped" class="${ES.mlv === "ped" ? "on" : ""}">Pedidos (${v.length})</button></div>
+      ${ES.mlv === "prod" ? (ls.length ? `<div class="lst">${ls.slice(0, 150).map((a) => `<div class="it"><div class="l1"><span class="nm">${esc(a.item)}</span>${ADM() ? `<span class="vl">${brl(a.total)}</span>` : ""}</div><div class="l2"><span class="sub">${junta(`${a.n} compra${a.n === 1 ? "" : "s"}, ${num(a.qtd)} emb.`, a.ult ? `última ${ddmmaa(a.ult)}${ADM() && a.ultv != null ? ` a ${brl(a.ultv, true)}` : ""}` : "")}</span>${a.prod ? `<span class="chip c-ok">No estoque</span>` : ""}</div></div>`).join("")}</div>${ls.length > 150 ? `<span class="sub">Mostrando os 150 maiores gastos. Use a busca para achar o resto.</span>` : ""}` : `<div class="card"><p class="empty">Nada encontrado.</p></div>`)
+      : ped.length ? `<div class="lst">${ped.map((c) => `<div class="it"><div class="l1"><span class="nm" style="font-weight:500;font-size:14px">${esc(c.titulo || "")}</span>${ADM() ? `<span class="vl">${brl(c.valor, true)}</span>` : ""}</div><div class="sub">${junta(ddmmaa(c.data), c.qtd != null ? `qtd ${c.qtd}` : "")}</div></div>`).join("")}</div>${v.length > 40 ? `<span class="sub">Mostrando os 40 mais recentes. Use a busca para achar o resto.</span>` : ""}` : `<div class="card"><p class="empty">Nada encontrado.</p></div>`}`;
+    document.querySelectorAll("[data-mv]").forEach((x) => x.onclick = () => { ES.mlv = x.dataset.mv; lista(); });
+  };
+  $("#mq").oninput = (e) => { ES.mlq = e.target.value; lista(); };
+  $("#mc").onchange = (e) => { ES.mlcat = e.target.value; lista(); };
+  lista();
 }
 function novoProduto() {
   const m = document.createElement("div"); m.className = "modal";
