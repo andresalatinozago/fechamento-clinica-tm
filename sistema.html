@@ -97,6 +97,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .fatos span{display:block;font-size:12px;color:var(--muted)}.fatos b{font-size:16px}
 .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}.secs>section{display:flex;flex-direction:column;gap:8px}.soc{display:none!important}
+.vn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:8px 14px;min-height:0;font-size:13px;text-decoration:none}.lkn{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
 .soc button{padding:7px 3px;white-space:nowrap;font-size:12.5px}
 .cx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
 .cx>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:48px;font-size:14px;font-weight:600}.cx>summary::-webkit-details-marker{display:none}
@@ -144,9 +145,9 @@ label.l1 input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--acc)
 .meses{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.meses::-webkit-scrollbar{display:none}.meses .pill{flex:none}
 .acoes{display:flex;flex-direction:column;gap:8px}.acoes .btn{min-height:48px;font-size:15px}
 .sugs{display:flex;flex-direction:column}.sugs:empty{display:none}.sugs button{border:0;border-top:1px solid var(--line2);background:none;text-align:left;padding:12px 4px;font-size:15px;cursor:pointer}
-@media (max-width:860px){
+@media (max-width:860px){html{scroll-padding-top:70px}
   .app{flex-direction:column}
-  nav.menu{position:static;height:auto;flex:none;flex-direction:row;align-items:center;padding:10px 10px;gap:10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none}
+  nav.menu{position:sticky;top:0;z-index:30;height:auto;flex:none;flex-direction:row;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 10px;gap:10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none}
   .brand{flex:none}.brand span{display:none}
   .links{flex-direction:row;gap:6px}
   .links a{white-space:nowrap;padding:9px 13px;border-radius:999px;background:#2A2926}
@@ -485,15 +486,17 @@ async function fichaPaciente(id) {
   const vazio = (t) => `<div class="card"><p class="empty">${t}</p></div>`;
   const secs = [
     ["at", "Atendimentos", (d.atendimentos || []).length, (d.atendimentos || []).length ? `<div class="lst">${d.atendimentos.map((a) => `<div class="it"><div class="l1"><span class="nm">${esc(cap((a.procedimentos || []).join(", "))) || "Sem procedimento"}</span><span class="vl">${Number(a.valor) > 0 ? brl(a.valor) : ""}</span></div><div class="sub">${junta(ddmmaa(a.data), esc(a.obs || ""))}</div></div>`).join("")}</div>` : vazio("Nenhum atendimento.")],
-    ["nf", "Notas", (d.notas || []).length, (d.notas || []).length ? `<div class="lst">${d.notas.map((n) => { const a = n.link ? "a" : "div"; return `<${a} class="it" ${n.link ? `href="${esc(n.link)}" target="_blank" rel="noopener"` : ""}><span class="l1"><span class="nm">${n.numero ? `NF ${esc(n.numero)}` : esc(cap(n.tipo || "Nota"))}</span><span class="vl">${brl(n.valor)}</span></span><span class="l2"><span class="sub">${junta(ddmmaa(n.emitida_em || n.prevista_para), esc(cap(n.tipo || "")), n.parcela ? `nota ${esc(n.parcela)}` : "", n.link ? "abrir ›" : "")}</span><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(String(n.status || "").replace(/_/g, " ")))}</span></span></${a}>`; }).join("")}</div>` : vazio("Nenhuma nota.")],
+    ["nf", "Notas", (d.notas || []).length, (d.notas || []).length ? `<div class="lst">${d.notas.map((n) => `<div class="it"><span class="l1"><span class="nm">${n.numero ? `NF ${esc(n.numero)}` : esc(cap(n.tipo || "Nota"))}</span><span class="vl">${brl(n.valor)}</span></span><span class="l2"><span class="sub">${junta(ddmmaa(n.emitida_em || n.prevista_para), n.numero ? esc(cap(n.tipo || "")) : "", n.parcela ? `nota ${esc(n.parcela)}` : "")}</span><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(String(n.status || "").replace(/_/g, " ")))}</span></span>${n.link ? `<a class="btn vn" href="${esc(n.link)}" target="_blank" rel="noopener">Ver nota</a>` : ""}</div>`).join("")}</div>` : vazio("Nenhuma nota.")],
+    ["pk", "Pacotes", (d.pacotes || []).length, (d.pacotes || []).length ? `<div class="lst">${d.pacotes.map(nfLinhaPacote).join("")}</div>` : vazio("Nenhum pacote.")],
     ["ag", "Agenda", (d.agenda || []).length, (d.agenda || []).length ? `<div class="lst">${d.agenda.map((a) => `<div class="it"><div class="l1"><span class="nm">${SEM[dow(a.dia)]} ${ddmmaa(a.dia)} às ${a.hora}</span><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(String(a.status || "").replace(/_/g, " ")))}</span></div><div class="sub">${esc(a.evento || "")}</div></div>`).join("")}</div>` : vazio("Nada na agenda.")]];
   if (!PC.sec) PC.sec = "at";
   $("#fx").className = ""; $("#fx").style.cssText = "display:flex;flex-direction:column;gap:14px";
   $("#fx").innerHTML = `<div class="topo" style="align-items:flex-start;max-width:none"><div style="min-width:0"><h1>${esc(p.nome || "")}</h1><span class="sub">${junta(esc(p.celular || "sem celular"), p.cpf ? "CPF no cadastro" : "sem CPF", esc(cap(p.primeira_origem || "")))}</span></div><button class="btn pri" id="emitir">+ Emitir nota</button></div>
   <div class="fatos">${ADM() ? fato("Total pago", brl(p.total_pago || 0)) : ""}${fato("NF emitida", brl(r.emitido || 0), `${r.emitidas || 0} nota${r.emitidas === 1 ? "" : "s"}`)}${r.a_emitir_qtd ? fato("A emitir", brl(r.a_emitir), `${r.a_emitir_qtd} nota${r.a_emitir_qtd === 1 ? "" : "s"}`) : ""}${fato("Atendimentos", p.atendimentos || 0)}${fato("Última visita", ddmmaa(p.ultima_visita) || "-", p.primeira_visita ? `1ª em ${ddmmaa(p.primeira_visita)}` : "")}${fato("Próximo horário", px ? `${ddmm(px.dia)} às ${px.hora}` : "Não marcado")}</div>
-  <div class="seg soc" role="group" aria-label="Seção">${secs.map(([k, l, n]) => `<button style="flex:1" data-sec="${k}" class="${PC.sec === k ? "on" : ""}">${l} (${n})</button>`).join("")}</div>
+  <div class="seg soc" role="group" aria-label="Seção">${secs.map(([k, l, n]) => `<button style="flex:1" data-sec="${k}" class="${PC.sec === k ? "on" : ""}">${k === "at" ? "Atend." : l} (${n})</button>`).join("")}</div>
   <div class="secs">${secs.map(([k, l, , corpo]) => `<section data-sc="${k}" class="${PC.sec === k ? "sel" : ""}"><h2>${l}</h2>${corpo}</section>`).join("")}</div>`;
   document.querySelectorAll("[data-sec]").forEach((b) => b.onclick = () => { PC.sec = b.dataset.sec; document.querySelectorAll("[data-sec]").forEach((x) => x.classList.toggle("on", x === b)); document.querySelectorAll("[data-sc]").forEach((x) => x.classList.toggle("sel", x.dataset.sc === PC.sec)); });
+  document.querySelectorAll("#fx [data-ped]").forEach((b) => b.onclick = () => { NF.tab0 = NF.tab; NF.tab = "pac"; NF.prog = null; NF.edit = b.dataset.ped; NF.fichaP = id; location.hash = "#notas"; });
   $("#emitir").onclick = () => { NF.tab = "nova"; NF.de0 = "pend"; NF.ficha = id; NF.pac = { id, nome: p.nome }; NF.linhas = null; location.hash = "#notas"; };
 }
 
@@ -518,8 +521,13 @@ async function telaNotas() {
     else { NF.de0 = NF.tab; NF.tab = "nova"; NF.ficha = null; }
     telaNotas();
   };
-  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") { NF.tab = NF.de0 || "pend"; if (NF.ficha) { const f = NF.ficha; NF.ficha = null; location.hash = "#pacientes/" + f; return; } } NF.prog = null; NF.edit = null; telaNotas(); };
+  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") { NF.tab = NF.de0 || "pend"; if (NF.ficha) { const f = NF.ficha; NF.ficha = null; location.hash = "#pacientes/" + f; return; } } NF.prog = null; nfSaiPacote(); };
   try { await ({ pend: nfPendentes, pac: nfPacotes, emit: nfEmitidas, nova: nfNova })[NF.tab](); } catch (e) { const x = $("#nf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+function nfSaiPacote() {
+  NF.edit = null; SUJO = false;
+  if (!NF.fichaP) return telaNotas();
+  const f = NF.fichaP; NF.fichaP = null; NF.tab = NF.tab0 || "pend"; PC.sec = "pk"; location.hash = "#pacientes/" + f;
 }
 const junta = (...x) => x.filter(Boolean).join(" · ");
 async function nfPendentes() {
@@ -628,6 +636,12 @@ function nfLigaPacotes() {
   document.querySelectorAll("[data-vis]").forEach((b) => b.onclick = () => { if (b.dataset.vis === "mes") NF.visao = "mes"; else { NF.visao = "pacotes"; NF.psit = b.dataset.vis; } telaNotas(); });
   document.querySelectorAll("[data-ped]").forEach((b) => b.onclick = () => { NF.edit = b.dataset.ped; telaNotas(); });
 }
+function nfLinhaPacote(k) {
+      const h = hoje();
+      const ps = k.pessoas || [], outra = ps.length > 1 || (ps[0] && ps[0].toLowerCase() !== String(k.paciente || "").toLowerCase()), saiu = k.notas - k.faltam;
+      return `<button class="it" data-ped="${esc(k.pacote)}"><span class="l1"><span class="nm">${esc(k.paciente)}</span><span class="vl">${brl(k.faltam ? k.falta_valor : k.total)}</span></span>
+      <span class="l2"><span class="sub">${k.faltam ? `${saiu} de ${k.notas} emitidas` : `${k.notas} notas emitidas`}${k.faltam && k.proxima && k.proxima >= h ? ` · próxima ${k.proxima.slice(0, 4) === h.slice(0, 4) ? ddmm(k.proxima) : ddmmaa(k.proxima)}` : ""}</span>${k.faltam && k.proxima && k.proxima < h ? `<span class="chip c-err">Atrasada desde ${ddmm(k.proxima)}</span>` : k.pendentes ? `<span class="chip c-warn">Hoje</span>` : `<span class="sub">${k.faltam ? "a emitir" : "total"}</span>`}</span>
+      ${outra ? `<span class="sub" style="display:block">No nome de ${esc(ps.join(" e "))}</span>` : ""}${k.faltam ? `<span class="prog" style="display:block"><i style="width:${Math.round(100 * saiu / k.notas)}%"></i></span>` : ""}</button>`; }
 async function nfListaPacotes() {
   $("#nf").outerHTML = `<div class="nf" id="nf">${nfVisao()}<input type="search" id="pkq" value="${esc(NF.pq)}" placeholder="Buscar por nome" aria-label="Buscar pacote"><div id="pkl"><p class="sub">Carregando…</p></div></div>`;
   let vez = 0; const h = hoje();
@@ -635,11 +649,7 @@ async function nfListaPacotes() {
     const eu = ++vez; let it;
     try { it = (await api("nf_pacotes", { q: NF.pq, sit: NF.psit })).itens || []; } catch (e) { if (eu === vez && $("#pkl")) $("#pkl").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     if (eu !== vez || !$("#pkl")) return;
-    $("#pkl").innerHTML = it.length ? `<div class="lst">${it.map((k) => {
-      const ps = k.pessoas || [], outra = ps.length > 1 || (ps[0] && ps[0].toLowerCase() !== String(k.paciente || "").toLowerCase()), saiu = k.notas - k.faltam;
-      return `<button class="it" data-ped="${esc(k.pacote)}"><span class="l1"><span class="nm">${esc(k.paciente)}</span><span class="vl">${brl(k.faltam ? k.falta_valor : k.total)}</span></span>
-      <span class="l2"><span class="sub">${k.faltam ? `${saiu} de ${k.notas} emitidas` : `${k.notas} notas emitidas`}${k.faltam && k.proxima && k.proxima >= h ? ` · próxima ${k.proxima.slice(0, 4) === h.slice(0, 4) ? ddmm(k.proxima) : ddmmaa(k.proxima)}` : ""}</span>${k.faltam && k.proxima && k.proxima < h ? `<span class="chip c-err">Atrasada desde ${ddmm(k.proxima)}</span>` : k.pendentes ? `<span class="chip c-warn">Hoje</span>` : `<span class="sub">${k.faltam ? "a emitir" : "total"}</span>`}</span>
-      ${outra ? `<span class="sub" style="display:block">No nome de ${esc(ps.join(" e "))}</span>` : ""}${k.faltam ? `<span class="prog" style="display:block"><i style="width:${Math.round(100 * saiu / k.notas)}%"></i></span>` : ""}</button>`; }).join("")}</div>` : `<div class="card"><p class="empty">Nenhum pacote encontrado.</p></div>`;
+    $("#pkl").innerHTML = it.length ? `<div class="lst">${it.map(nfLinhaPacote).join("")}</div>` : `<div class="card"><p class="empty">Nenhum pacote encontrado.</p></div>`;
     nfLigaPacotes();
   };
   nfLigaPacotes(); let t;
@@ -684,7 +694,7 @@ async function nfEditarPacote() {
     <span class="sub">Nada é emitido aqui. A planilha NFs Fracionadas não muda.</span>
     <div class="bar"><div class="fim"><span class="tot">Total do pacote<b id="pkt"></b></span><button class="btn pri" id="pks">Salvar</button></div></div>`;
     const re = (f) => () => { ler(); f(); desenha(); };
-    $("#volta").onclick = async () => { ler(); if (mudou().length && !(await confirmar("Sair sem salvar?", "<p>As alterações deste pacote vão se perder.</p>", "Sair sem salvar"))) return; NF.edit = null; telaNotas(); };
+    $("#volta").onclick = async () => { ler(); if (mudou().length && !(await confirmar("Sair sem salvar?", "<p>As alterações deste pacote vão se perder.</p>", "Sair sem salvar"))) return; nfSaiPacote(); };
     $("#pkp").onclick = () => { re(() => gs.push({ nova: true, nome: "", cpf: "", nome0: null, cpf0: null, notas: [{ data: "", valor: 0, tipo: gs[0]?.notas[0]?.tipo || "consulta" }] }))(); $(`[data-gn="${gs.length - 1}"]`).focus(); };
     box.querySelectorAll("[data-fx]").forEach((x) => x.ontoggle = () => { gs[x.dataset.fx].fx = x.open; });
     box.querySelectorAll("[data-ge]").forEach((b) => b.onclick = re(() => { gs[b.dataset.ge].ed = true; }));
@@ -712,7 +722,7 @@ async function nfEditarPacote() {
     const li = m.map((x) => `<li>${esc(x._g.nome)} · ${x.tirar ? `<b>tirar</b> ${brl(x._n.valor0, true)}${x._n.data0 ? ` de ${ddmmaa(x._n.data0)}` : ""}` : `${x.id ? "" : "<b>nova</b> · "}${ddmmaa(x.data)} · ${brl(x.valor, true)} · ${x.tipo}`}</li>`).join("");
     if (!(await confirmar("Salvar alterações do pacote?", `<ul>${li}</ul><p class="sub">Nada é emitido agora. Nota com data de hoje entra em Pendentes.</p>`, "Salvar"))) return;
     $("#pks").disabled = true;
-    try { await api("nf_pacote_editar", {}, { pacote: NF.edit, chave, itens: m.map(({ _n, _g, ...x }) => x) }); toast("Pacote atualizado"); NF.edit = null; telaNotas(); } catch (e) { toast(e.message); if ($("#pks")) $("#pks").disabled = false; }
+    try { await api("nf_pacote_editar", {}, { pacote: NF.edit, chave, itens: m.map(({ _n, _g, ...x }) => x) }); toast("Pacote atualizado"); nfSaiPacote(); } catch (e) { toast(e.message); if ($("#pks")) $("#pks").disabled = false; }
   };
   desenha();
 }
@@ -897,13 +907,15 @@ async function nfEmitidasLista() {
     const it = (await api("emitidas", { de: NF.de, ate: NF.ate, q: NF.q })).itens || [];
     if (eu !== NF.vezE) return;
     const tot = it.filter((n) => n.status === "emitida").reduce((t, n) => t + Number(n.valor || 0), 0);
+    const ver = (n) => n.link ? `<a class="btn vn" href="${esc(n.link)}" target="_blank" rel="noopener">Ver nota</a>` : "";
     const ok = (b, l) => `<span class="${b ? "s" : ""}">${b ? "✓" : "○"} ${l}</span>`;
     const dias = [...new Set(it.map((n) => n.emitida_em))], h = hoje();
-    box.className = "nf"; box.innerHTML = it.length ? `<span class="sub">${it.length} notas${ADM() ? ` · ${brl(tot, true)} emitidos` : ""} · ○ ainda não feito</span>${dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmm(dd)}`}</div><div class="lst">${it.filter((n) => n.emitida_em === dd).map((n) => { const a = n.link ? "a" : "div", canc = n.status === "cancelada", min = n.cancelar_em && !canc ? (Date.now() - new Date(n.cancelar_em)) / 60000 : null, indo = min != null && !n.cancelar_erro && min < 15;
-      return `<div class="it"><${a} style="display:block;color:inherit;text-decoration:none" ${n.link ? `href="${esc(n.link)}" target="_blank" rel="noopener"` : ""}><span class="l1"><span class="nm">${esc(n.tomador || "")}</span><span class="vl" ${canc ? `style="text-decoration:line-through;color:var(--muted)"` : ""}>${brl(n.valor, true)}</span></span>
-      <span class="l2"><span class="sub">${junta(`NF ${esc(n.numero)}`, esc(cap(n.tipo || "")))}</span>${canc ? `<span class="chip c-err">Cancelada</span>` : n.link ? `<span class="sub">Abrir ›</span>` : ""}</span>
-      ${canc ? "" : `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>`}</${a}>${canc ? "" : indo ? `<div class="l2"><span></span><span class="chip c-warn">Cancelando…</span></div>`
-        : `${min != null ? `<div class="err" style="margin-top:8px">Não cancelou: ${esc(n.cancelar_erro || "sem confirmação do governo")}</div>` : ""}${n.pode_cancelar ? `<div class="l2"><span></span><button class="lk" data-canc="${esc(n.numero)}:${n.nacional ? 1 : 0}">Cancelar nota</button></div>` : ""}`}</div>`; }).join("")}</div>`).join("")}` : `<div class="card"><p class="empty">Nenhuma nota nesse período.</p></div>`;
+    box.className = "nf"; box.innerHTML = it.length ? `<span class="sub">${it.length} notas${ADM() ? ` · ${brl(tot, true)} emitidos` : ""} · ○ ainda não feito</span>${dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmm(dd)}`}</div><div class="lst">${it.filter((n) => n.emitida_em === dd).map((n) => { const canc = n.status === "cancelada", min = n.cancelar_em && !canc ? (Date.now() - new Date(n.cancelar_em)) / 60000 : null, indo = min != null && !n.cancelar_erro && min < 15;
+      return `<div class="it"><span class="l1">${n.paciente_id ? `<button class="nm lkn" data-fic="${n.paciente_id}">${esc(n.tomador || "")}</button>` : `<span class="nm">${esc(n.tomador || "")}</span>`}<span class="vl" ${canc ? `style="text-decoration:line-through;color:var(--muted)"` : ""}>${brl(n.valor, true)}</span></span>
+      <span class="l2"><span class="sub">${junta(`NF ${esc(n.numero)}`, esc(cap(n.tipo || "")))}</span>${canc ? `<span class="chip c-err">Cancelada</span>` : ""}</span>
+      ${canc ? "" : `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>`}${canc ? ver(n) : indo ? `<div class="l2">${ver(n) || "<span></span>"}<span class="chip c-warn">Cancelando…</span></div>`
+        : `${min != null ? `<div class="err" style="margin-top:8px">Não cancelou: ${esc(n.cancelar_erro || "sem confirmação do governo")}</div>` : ""}<div class="l2">${ver(n) || "<span></span>"}${n.pode_cancelar ? `<button class="lk" data-canc="${esc(n.numero)}:${n.nacional ? 1 : 0}">Cancelar nota</button>` : ""}</div>`}</div>`; }).join("")}</div>`).join("")}` : `<div class="card"><p class="empty">Nenhuma nota nesse período.</p></div>`;
+    document.querySelectorAll("[data-fic]").forEach((b) => b.onclick = () => { PC.volta = "#notas"; PC.sec = "nf"; location.hash = "#pacientes/" + b.dataset.fic; });
     document.querySelectorAll("[data-canc]").forEach((b) => b.onclick = () => nfCancelar(it.find((n) => `${n.numero}:${n.nacional ? 1 : 0}` === b.dataset.canc)));
   } catch (e) { if (eu === NF.vezE) { box.className = "err"; box.textContent = e.message; } }
 }
