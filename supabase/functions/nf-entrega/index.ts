@@ -67,8 +67,10 @@ async function api(path: string, init: RequestInit = {}) {
 async function acharConversa(celular: string): Promise<string | null> {
   const canal = await config("metrics_canal_pacientes");
   const fim = celular.replace(/\D/g, "").slice(-8);
-  for (const q of [`channel_id=${canal}&`, ""]) {
-    const r = await api(`/conversations?${q}phone=${encodeURIComponent(celular)}&limit=10`);
+  // Número de Israel cadastrado com o zero local (972 0 50...): no WhatsApp ele não existe
+  const numeros = [...new Set([celular, celular.replace(/^\+?9720(?=\d{9}$)/, "972")])];
+  for (const numero of numeros) for (const q of [`channel_id=${canal}&`, ""]) {
+    const r = await api(`/conversations?${q}phone=${encodeURIComponent(numero)}&limit=10`);
     const lista: any[] = r?.conversas ?? [];
     const c = lista.find((x) => String(x?.contato?.telefone ?? "").replace(/\D/g, "").endsWith(fim) && (!q || x?.canal?.id === canal)) ?? (q ? lista[0] : null);
     if (c) return c.id;
