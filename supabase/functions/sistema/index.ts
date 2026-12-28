@@ -179,7 +179,8 @@ Deno.serve(async (req) => {
           .filter((x: any) => Number(x?.id) > 0)
           .map((x: any) => ({ id: Number(x.id), valor: x.valor == null || x.valor === "" ? null : Number(x.valor), whatsapp: typeof x.whatsapp === "boolean" ? x.whatsapp : null,
             tipo: x.tipo === "imposto" || x.tipo === "consulta" ? x.tipo : null,
-            data: DATA.test(String(x.data ?? "")) ? String(x.data) : null }));
+            data: DATA.test(String(x.data ?? "")) ? String(x.data) : null, recibo: typeof x.recibo === "boolean" ? x.recibo : null,
+            tomador: x.tomador ? String(x.tomador).trim().slice(0, 120) : null, cpf: x.tomador ? String(x.cpf ?? "").replace(/\D/g, "") : null }));
         if (!itens.length) return json({ erro: "Nenhuma nota" }, 400);
         if (itens.some((x: any) => x.whatsapp === null)) return json({ erro: "Escolha se cada nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
         return json(await rpc("sistema_nf_aprovar", { p_itens: itens, p_por: por }));
@@ -189,19 +190,20 @@ Deno.serve(async (req) => {
         if (!id) return json({ erro: "id inválido" }, 400);
         return json(await rpc("sistema_atendimentos_paciente", { p_id: id }));
       }
-      case "nf_emitir": {
-        const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).map((x: any) => ({
+      // Nota avulsa: só coloca em Pendentes (28/12/2026). A emissão é só por nf_aprovar.
+      case "nf_avulsa": {
+        const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).slice(0, 20).map((x: any) => ({
           tipo: x?.tipo === "imposto" ? "imposto" : "consulta", valor: Number(x?.valor) || 0, recibo: !!x?.recibo,
           nome: String(x?.nome ?? "").trim().slice(0, 120), cpf: String(x?.cpf ?? "").replace(/\D/g, ""),
           data: DATA.test(String(x?.data ?? "")) ? String(x.data) : null,
         }));
-        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se as notas vão no WhatsApp automaticamente (Sim ou Não)" }, 400);
-        if (Number(corpo.paciente_id) > 0) {
-          return json(await rpc("sistema_nf_emitir_paciente", { p_paciente: Number(corpo.paciente_id), p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
-        }
-        // página aberta antes de 22/12/2026 ainda manda atendimento_id
-        return json(await rpc("sistema_nf_emitir", { p_atendimento: Number(corpo.atendimento_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? ""), p_whatsapp: corpo.whatsapp }));
+        const r: any = await rpc("sistema_nf_avulsa", { p_paciente: Number(corpo.paciente_id) || 0, p_itens: itens, p_por: por, p_chave: String(corpo.chave ?? "") });
+        return json(r, r?.ok === false ? 400 : 200);
       }
+      // telas abertas antes de 28/12/2026 emitiam por aqui
+      case "nf_emitir":
+      case "nf_parcela_emitir":
+        return json({ erro: "A emissão agora é só em Pendentes. Atualize a página e tente de novo." }, 400);
 
       case "nf_pacote": {
         const brutas = Array.isArray(corpo.pessoas) && corpo.pessoas.length ? corpo.pessoas
@@ -252,25 +254,16 @@ Deno.serve(async (req) => {
         const r: any = await rpc("sistema_nf_parcela_alterar", { p_id: id, p_data: data, p_valor: valor, p_por: por });
         return json(r, r?.ok === false ? 400 : 200);
       }
-      case "nf_parcela_emitir": {
-        const id = Number(corpo.id); const valor = Number(corpo.valor);
-        const tipo = corpo.tipo === "imposto" || corpo.tipo === "consulta" ? corpo.tipo : null;
-        const data = DATA.test(String(corpo.data ?? "")) ? String(corpo.data) : null;
-        if (!id || !tipo || !(valor > 0)) return json({ erro: "dados inválidos" }, 400);
-        if (typeof corpo.whatsapp !== "boolean") return json({ erro: "Escolha se a nota vai no WhatsApp automaticamente (Sim ou Não)" }, 400);
-        const r: any = await rpc("sistema_nf_parcela_emitir", { p_id: id, p_tipo: tipo, p_data: data, p_valor: valor, p_whatsapp: corpo.whatsapp, p_por: por });
-        const prox = datasParcelas(corpo.proximas);
-        if (r?.ok !== false && prox.length) {
-          // a nota já foi para emissão: se as datas falharem, avisa sem parecer que a emissão falhou
-          const d: any = await rpc("sistema_nf_datas", { p_itens: prox, p_por: por }).catch((e: any) => ({ ok: false, erro: String(e?.message ?? e) }));
-          if (d?.ok === false) return json({ ...r, aviso: `Nota enviada, mas as próximas datas não mudaram: ${d.erro}` });
-        }
-        return json(r, r?.ok === false ? 400 : 200);
-      }
       case "nf_datas": {
         const itens = datasParcelas(corpo.itens);
         if (!itens.length) return json({ erro: "Nenhuma data para corrigir" }, 400);
         const r: any = await rpc("sistema_nf_datas", { p_itens: itens, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
+      case "nf_cancelar": {
+        const numero = String(corpo.numero ?? "");
+        if (!/^\d{1,10}$/.test(numero) || typeof corpo.nacional !== "boolean" || corpo.confirma !== true) return json({ erro: "dados inválidos" }, 400);
+        const r: any = await rpc("sistema_nf_cancelar", { p_numero: numero, p_nacional: corpo.nacional, p_por: por });
         return json(r, r?.ok === false ? 400 : 200);
       }
       case "nf_parcela_anular": {
