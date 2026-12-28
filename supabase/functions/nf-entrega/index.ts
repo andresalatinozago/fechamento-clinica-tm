@@ -107,9 +107,9 @@ async function linkPdf(n: Nota, tipo: "nf" | "recibo"): Promise<string> {
   return s.data.signedUrl;
 }
 /** Texto e depois cada PDF. Marca cada parte enviada, para uma nova tentativa não repetir o que já foi. */
-async function enviarPdfs(chat: string, lista: Nota[], prefixo: string, gravar: boolean) {
+async function enviarPdfs(chat: string, lista: Nota[], prefixo: string, gravar: boolean, textoProprio: string | null = null, marca = "") {
   const partes: { n: Nota; parte: string; conteudo: () => Promise<string | { midia_url: string; midia_tipo: string }> }[] = [
-    { n: lista[0], parte: "texto", conteudo: () => Promise.resolve(mensagem(lista, true)) }];
+    { n: lista[0], parte: "texto", conteudo: () => Promise.resolve(textoProprio ?? mensagem(lista, true)) }];
   for (const n of lista) {
     partes.push({ n, parte: "nf", conteudo: async () => ({ midia_url: await linkPdf(n, "nf"), midia_tipo: "document" }) });
     if (n.com_recibo) partes.push({ n, parte: "recibo", conteudo: async () => ({ midia_url: await linkPdf(n, "recibo"), midia_tipo: "document" }) });
@@ -122,9 +122,9 @@ async function enviarPdfs(chat: string, lista: Nota[], prefixo: string, gravar: 
   }
   for (const p of partes) {
     const f = feitas.get(p.n.id) ?? {};
-    if (f[p.parte]) continue;
+    if (f[marca + p.parte]) continue;
     await enviar(chat, await p.conteudo(), `${prefixo}-${p.n.id}-${p.parte}`);
-    f[p.parte] = new Date().toISOString(); feitas.set(p.n.id, f);
+    f[marca + p.parte] = new Date().toISOString(); feitas.set(p.n.id, f);
     if (gravar) await sb.from("notas_fiscais").update({ whatsapp_partes: f }).eq("id", p.n.id);
   }
 }
@@ -287,7 +287,7 @@ Deno.serve(async (req) => {
     const falhas = lista.filter((n) => n.emissao_status !== "emitida" || n.emissao_erro || n.pos_erro || !pronta(n));
     for (const n of falhas) problemas.push(`${nome}: nota ${n.tipo} ${brl(n.valor)}: ${n.emissao_erro ?? n.pos_erro ?? (n.emissao_status === "emitida" ? "links do Amigo não gerados" : `status ${n.emissao_status}`)}`);
     const prontas = lista.filter(pronta);
-    const auto = lista.every((n) => n.entrega_auto);
+    let auto = lista.every((n) => n.entrega_auto);
     if (teste) {
       let conversa: string | null = null;
       try { conversa = (lista[0].pagador_celular ?? "").length >= 10 ? ((await acharConversa(lista[0].pagador_celular!)) ? "achada" : "não achada") : "sem celular"; }
@@ -304,12 +304,22 @@ Deno.serve(async (req) => {
       else {
         try {
           const cel = lista[0].pagador_celular ?? "";
-          if (cel.length < 10) throw new Error("paciente sem celular no cadastro");
-          const chat = await acharConversa(cel);
-          if (!chat) throw new Error(`conversa não achada no WhatsApp de Pacientes (${cel.slice(-4)})`);
-          if (comPdf) await enviarPdfs(chat, prontas, "nf-entrega", true);
+          const chat = cel.length < 10 ? null : await acharConversa(cel);
+          if (!chat) {
+            // Regra do André (28/12/2026): sem WhatsApp do paciente, os PDFs vão para o WhatsApp da própria clínica, para a equipe
+            // encaminhar. A nota NÃO conta como enviada ao paciente e sai do envio automático (senão repetiria a cada hora).
+            const motivo = cel.length < 10 ? "paciente sem celular no cadastro" : `conversa não achada no WhatsApp de Pacientes (${cel.slice(-4)})`;
+            const clinica = await config("clinica_chat_id");
+            if (!clinica) throw new Error(motivo);
+            const temRec = prontas.some((n) => n.com_recibo), quem = prontas[0].nota_em_outro_nome && prontas[0].tomador_nome ? `${nome} (nota no nome de ${prontas[0].tomador_nome})` : nome;
+            try { await enviarPdfs(clinica, prontas, "nf-clinica", true, `${quem}: não achei o WhatsApp ${cel.length < 10 ? "(sem celular no cadastro)" : `com final ${cel.slice(-4)}`}. Segue ${prontas.length > 1 ? "as notas fiscais" : "a nota fiscal"}${temRec ? " e o recibo" : ""} para encaminhar.`, "clinica-"); }
+            catch (e) { throw new Error(`${motivo}; e o envio para o WhatsApp da clínica falhou: ${(e as Error).message}`); }
+            const { error: eu } = await sb.from("notas_fiscais").update({ entrega_auto: false }).in("id", prontas.map((n) => n.id));
+            if (eu) throw new Error(eu.message);
+            auto = false; erroW = `${motivo}: PDFs enviados para o WhatsApp da clínica, falta encaminhar`;
+          } else if (comPdf) await enviarPdfs(chat, prontas, "nf-entrega", true);
           else await enviar(chat, mensagem(prontas), `nf-entrega-${prontas.map((n) => n.id).join("-")}`);
-          enviado = true;
+          if (chat) enviado = true;
         } catch (e) { erroW = (e as Error).message; problemas.push(`${nome}: WhatsApp não saiu: ${erroW}`); }
       }
     }
