@@ -219,7 +219,7 @@
 
   <div class="card hide" id="card-emitir">
     <h2>Emitir NF agora? <span class="req">*</span></h2>
-    <div class="hint" style="margin:-4px 0 12px">Escolha Sim ou Não. Com Sim, a nota sai na hora, com recibo no Amigo, anexo no prontuário e envio no WhatsApp. O bloco "Nota fiscal" acima continua sendo o controle das notas.</div>
+    <div class="hint" style="margin:-4px 0 12px">Escolha Sim ou Não. Com Sim, a nota sai na hora, com recibo no Amigo, anexo no prontuário e envio no WhatsApp. Na consulta, confira a data: ela vai no descritivo da nota e no recibo. O bloco "Nota fiscal" acima continua sendo o controle das notas.</div>
     <div class="chips" id="emitir-sn"></div>
     <div id="box-emitir" class="hide">
       <div id="emitir-linhas"></div>
@@ -536,10 +536,10 @@ async function escolherEmitir(sim){
   // começa com as notas de hoje do controle, se houver
   const dia=$("data").value;
   const hoje = st.nf==="com" ? notasDoPlano(planoNF()).filter(n=>n.data<=dia) : [];
-  (hoje.length?hoje:[{tipo:"consulta",valor:0}]).forEach(n=>st.emitir.push({k:++seqEmit,tipo:n.tipo,valor:n.valor||0,recibo:n.tipo==="consulta",nome:n.nome||t.nome,cpf:fmtCPF(n.nome?n.cpf:t.cpf),cpfMexido:!!n.nome}));
+  (hoje.length?hoje:[{tipo:"consulta",valor:0}]).forEach(n=>st.emitir.push({k:++seqEmit,tipo:n.tipo,valor:n.valor||0,recibo:n.tipo==="consulta",data:dia,nome:n.nome||t.nome,cpf:fmtCPF(n.nome?n.cpf:t.cpf),cpfMexido:!!n.nome}));
   desenharEmitir();
 }
-async function addEmitir(){ const t=await dadosTomador(); (st.emitir=st.emitir||[]).push({k:++seqEmit,tipo:"consulta",valor:0,recibo:true,nome:t.nome,cpf:fmtCPF(t.cpf)}); desenharEmitir(); }
+async function addEmitir(){ const t=await dadosTomador(); (st.emitir=st.emitir||[]).push({k:++seqEmit,tipo:"consulta",valor:0,recibo:true,data:$("data").value,nome:t.nome,cpf:fmtCPF(t.cpf)}); desenharEmitir(); }
 function remEmitir(k){ st.emitir=st.emitir.filter(e=>e.k!==k); if(!st.emitir.length){ escolherEmitir(false); return; } desenharEmitir(); }
 function mostrarEmitir(){
   const on = st.nf==="com"; $("card-emitir").classList.toggle("hide",!on);
@@ -553,13 +553,15 @@ function desenharEmitir(){
     d.innerHTML=`<div class="lp-top"><span>Nota fiscal ${st.emitir.length>1?i+1:""}</span><button class="lp-x" type="button">remover ✕</button></div>
       <div class="chips" data-f="tipo"><button class="chip" data-v="consulta" type="button">Consulta</button><button class="chip" data-v="imposto" type="button">Imposto</button></div>
       <label class="ck"><input type="checkbox" data-f="recibo"> Recibo</label>
+      <div data-f="boxdata"><label class="lbl">Data da consulta (descritivo e recibo)</label><input data-f="data" type="date" max="${hojeISO()}"></div>
       <label class="lbl">Valor</label><input data-f="valor" inputmode="decimal" placeholder="R$ 0,00">
       <label class="lbl">Nome completo</label><input data-f="nome" autocomplete="off">
       <label class="lbl">CPF</label><input data-f="cpf" inputmode="numeric" placeholder="000.000.000-00">`;
     box.appendChild(d);
     d.querySelector(".lp-x").onclick=()=>remEmitir(e.k);
-    const tc=d.querySelector('[data-f="tipo"]'), rc=d.querySelector('[data-f="recibo"]');
-    const pintar=()=>{ [...tc.children].forEach(b=>b.classList.toggle("on",b.dataset.v===e.tipo)); rc.checked=e.recibo; };
+    const tc=d.querySelector('[data-f="tipo"]'), rc=d.querySelector('[data-f="recibo"]'), bd=d.querySelector('[data-f="boxdata"]'), dv=d.querySelector('[data-f="data"]');
+    dv.value=e.data||""; dv.onchange=()=>{ e.data=dv.value; e.dataMexida=true; };
+    const pintar=()=>{ [...tc.children].forEach(b=>b.classList.toggle("on",b.dataset.v===e.tipo)); rc.checked=e.recibo; bd.classList.toggle("hide",e.tipo!=="consulta"); };
     [...tc.children].forEach(b=>b.onclick=()=>{ e.tipo=b.dataset.v; e.recibo=e.tipo==="consulta"; pintar(); });
     rc.onchange=()=>{ e.recibo=rc.checked; };
     pintar();
@@ -578,9 +580,10 @@ function totalEmitir(){
 }
 function faltasEmitir(){
   const f=[]; if(!st.emitir) return f;
-  if($("data").value!==hojeISO()) f.push("emitir NF agora só vale para atendimento de hoje");
+  if($("data").value>hojeISO()) f.push("emitir NF agora não vale para atendimento com data futura");
   st.emitir.forEach((e,i)=>{ const n=st.emitir.length>1?` da nota ${i+1}`:"";
     if(!e.valor) f.push(`valor${n}`); if(!e.nome.trim()) f.push(`nome completo${n}`);
+    if(e.tipo==="consulta" && (!e.data || e.data>hojeISO())) f.push(`data da consulta${n} (não pode ser futura)`);
     if(!cpfOk(e.cpf)) f.push(`CPF válido${n}`); });
   return f;
 }
@@ -698,7 +701,7 @@ function coletar(){
     paciente_antiga:st.antiga, como_conheceu: st.antiga ? null : st.origem,
     nf_tipo: st.nf, nf_plano: st.nf==="com" ? planoNF() : null,
     paciente_cpf: digitos($("cpf").value),
-    nf_emitir: st.emitir ? st.emitir.map(e=>({ tipo:e.tipo, valor:e.valor, recibo:e.recibo, nome:e.nome.trim(), cpf:e.cpf.replace(/\D/g,"") })) : null,
+    nf_emitir: st.emitir ? st.emitir.map(e=>({ tipo:e.tipo, valor:e.valor, recibo:e.recibo, data:e.tipo==="consulta"?e.data:null, nome:e.nome.trim(), cpf:e.cpf.replace(/\D/g,"") })) : null,
   }};
 }
 
@@ -780,6 +783,8 @@ $("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });
 st=estadoInicial();
 montarFormas(); montarOrigens();
 chips($("nfs"), [["nao_pagou","Não pagou"],["nao","Sem nota"],["com","Com nota"]], false, (v)=>escolherNF(v,false));
+// mudou a data do atendimento: acompanha nas notas em que a data da consulta não foi mexida
+$("data").addEventListener("change",()=>{ if(st.emitir){ st.emitir.forEach(e=>{ if(!e.dataMexida) e.data=$("data").value; }); desenharEmitir(); } });
 chips($("emitir-sn"), [["nao","Não"],["sim","Sim, emitir"]], false, (v)=>escolherEmitir(v==="sim"));
 $("nf-ival").addEventListener("input",()=>{ st.ivalTocado=true; });
 ["nf-cval","nf-ult","nf-ival"].forEach(i=>mascara($(i)));

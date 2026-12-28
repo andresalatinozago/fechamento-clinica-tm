@@ -41,6 +41,20 @@ async function segredo(nome: string): Promise<string> {
   return (cache[nome] = data as string);
 }
 
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
+}
+
 // ---------- Amigo ----------
 async function amigo(path: string) {
   const r = await fetch(`${AMIGO_BASE}/${path}`, { headers: { authorization: `Bearer ${await segredo("AMIGO_TOKEN")}` } });
@@ -163,9 +177,13 @@ async function gravarNotasNasAbas(nome: string, valorTotal: number, notas: NotaP
 }
 
 // ---------- Rotas ----------
-async function exigirPin(req: Request) {
+async function exigirPin(req: Request): Promise<Response | null> {
   const pin = req.headers.get("x-app-pin") ?? "";
-  if (!pin || pin !== (await segredo("APP_PIN"))) throw Object.assign(new Error("PIN inválido"), { status: 401 });
+  const ok = !!pin && pin === (await segredo("APP_PIN"));
+  const bloq = await trava(req, ok);
+  if (bloq) return bloq;
+  if (!ok) throw Object.assign(new Error("PIN inválido"), { status: 401 });
+  return null;
 }
 
 async function rotaAgenda(url: URL) {
@@ -236,7 +254,7 @@ async function rotaSalvar(req: Request) {
   erros.push(...validarEmitir(emitir));
   f.paciente_cpf = String(f.paciente_cpf ?? "").replace(/\D/g, "") || null;
   if (f.paciente_cpf && !cpfValido(f.paciente_cpf)) erros.push("CPF do paciente");
-  if (emitir.length && f.data_atendimento.slice(0, 10) !== new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)) erros.push("Emitir NF agora só para atendimento de hoje");
+  if (emitir.length && f.data_atendimento.slice(0, 10) > new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)) erros.push("Emitir NF agora não vale para atendimento com data futura");
   if (erros.length) return json({ erro: "Falta preencher: " + erros.join(", ") }, 400);
 
   // Já salvo (toque duplo)? devolve o que já existe
@@ -304,7 +322,7 @@ async function rotaSalvar(req: Request) {
   // "Emitir NF agora?": cada item vira nota aprovada e a rotina nf-auto do GitHub é disparada. O controle acima segue igual.
   let emissao: { ok: boolean; erro?: string; notas?: number[]; tem_recibo?: boolean } | null = null;
   if (emitir.length) {
-    const itens = emitir.map((e) => ({ tipo: e.tipo, valor: Math.round(e.valor * 100) / 100, recibo: !!e.recibo, nome: titleCaseNome(e.nome), cpf: String(e.cpf).replace(/\D/g, "") }));
+    const itens = emitir.map((e) => ({ tipo: e.tipo, valor: Math.round(e.valor * 100) / 100, recibo: !!e.recibo, data: e.tipo === "consulta" ? (e.data || f.data_atendimento.slice(0, 10)) : null, nome: titleCaseNome(e.nome), cpf: String(e.cpf).replace(/\D/g, "") }));
     const { data, error: e } = await sb.rpc("nf_emitir_lista", { p_fechamento: f.id, p_itens: itens });
     emissao = e ? { ok: false, erro: e.message } : { ...(data as any), tem_recibo: itens.some((x) => x.recibo) };
   }
@@ -328,7 +346,8 @@ Deno.serve(async (req) => {
   const acao = url.searchParams.get("acao");
   try {
     if (acao === "recibo") return await rotaRecibo(url);
-    await exigirPin(req);
+    const bloq = await exigirPin(req);
+    if (bloq) return bloq;
     if (acao === "agenda") return await rotaAgenda(url);
     if (acao === "listas") return await rotaListas();
     if (acao === "paciente") return await rotaPaciente(url);

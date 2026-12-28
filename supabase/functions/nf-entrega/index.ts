@@ -1,10 +1,12 @@
 // Edge Function "nf-entrega" · Clínica TM
 // Último passo da rotina automática de NF ("Emitir agora" no app de fechamento):
-//   1. manda NF e recibo (links amgo.app) no WhatsApp de Pacientes, pela API REST do Metrics, no horário comercial;
+//   1. manda NF e recibo no WhatsApp de Pacientes, pela API REST do Metrics, no horário comercial: texto + PDFs
+//      (ops.config entrega_formato = 'pdf') ou texto com os links amgo.app (entrega_formato = 'link');
 //   2. atualiza a planilha: coluna "notas fiscais" e "Última NF emitida" do Controle e a linha da nota na aba "Notas fiscais AAAA";
 //   3. avisa a equipe quando alguma etapa falhou.
 // Chamada pelo banco (nf_entregar, com x-admin-key) no fim do workflow nf-auto e pela rotina horária nf-entrega-pendentes.
-// Só mexe em notas com entrega_auto = true. Parcelas futuras não passam por aqui.
+// WhatsApp só para notas com entrega_auto = true (escolha obrigatória na aprovação). A planilha é marcada para toda nota emitida,
+// com ou sem WhatsApp. Parcelas futuras não passam por aqui.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -29,7 +31,7 @@ async function config(chave: string): Promise<string> {
 
 // ---------- Utilidades ----------
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const brl = (v: number) => "R$ " + Number(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const ddmmaaaa = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -44,7 +46,7 @@ interface Nota {
   emissao_status: string | null; emissao_erro: string | null; pos_erro: string | null; entrega_auto: boolean;
   pagador_nome: string | null; pagador_celular: string | null; tomador_nome: string | null; nota_em_outro_nome: boolean;
   amigo_nf_link: string | null; amigo_recibo_link: string | null; whatsapp_enviado_em: string | null; planilha_atualizada_em: string | null;
-  fechamento_id: string | null; planilha_aba: string | null; planilha_linha: number | null; nome_fechamento: string | null; com_recibo: boolean;
+  fechamento_id: string | null; planilha_aba: string | null; planilha_linha: number | null; nome_fechamento: string | null; com_recibo: boolean; whatsapp_partes?: Record<string, string>;
 }
 const rotuloNF = (n: Nota) => `NF ${n.numero} (${n.tipo})`;
 const pronta = (n: Nota) => n.emissao_status === "emitida" && !!n.amigo_nf_link && (!n.com_recibo || !!n.amigo_recibo_link);
@@ -73,8 +75,9 @@ async function acharConversa(celular: string): Promise<string | null> {
   }
   return null;
 }
-async function enviar(chatId: string, texto: string, chave: string) {
-  const envia = () => api(`/conversations/${chatId}/messages`, { method: "POST", headers: { "Idempotency-Key": chave.slice(0, 100) }, body: JSON.stringify({ texto, take_control: true }) });
+async function enviar(chatId: string, conteudo: string | { midia_url: string; midia_tipo: string }, chave: string) {
+  const corpo = typeof conteudo === "string" ? { texto: conteudo } : conteudo;
+  const envia = () => api(`/conversations/${chatId}/messages`, { method: "POST", headers: { "Idempotency-Key": chave.slice(0, 100) }, body: JSON.stringify({ ...corpo, take_control: true }) });
   let r: any;
   try { r = await envia(); }
   catch (e) {
@@ -87,19 +90,57 @@ async function enviar(chatId: string, texto: string, chave: string) {
   return r;
 }
 
-// Mensagem no padrão que a recepção usa
-function mensagem(lista: Nota[]): string {
+// ---------- PDFs (bucket privado nf-envio; o link assinado vale 1 hora, só para o WhatsApp baixar o arquivo) ----------
+async function linkPdf(n: Nota, tipo: "nf" | "recibo"): Promise<string> {
+  const { data: b64, error } = await sb.rpc("nf_arquivo_ler", { p_nota: n.id, p_tipo: tipo });
+  if (error || !b64) throw new Error(`PDF ${tipo === "nf" ? "da NF" : "do recibo"} não encontrado (nota ${n.id})`);
+  const { data: arq } = await sb.from("nf_arquivos").select("nome").eq("nota_id", n.id).eq("tipo", tipo).single();
+  const nome = String(arq?.nome ?? `${tipo}.pdf`).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
+  const caminho = `${n.id}/${tipo}/${nome}`;
+  const bin = Uint8Array.from(atob(String(b64).replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const up = await sb.storage.from("nf-envio").upload(caminho, bin, { contentType: "application/pdf", upsert: true });
+  if (up.error) throw new Error(`PDF não subiu: ${up.error.message}`);
+  const s = await sb.storage.from("nf-envio").createSignedUrl(caminho, 3600);
+  if (s.error || !s.data?.signedUrl) throw new Error(`link do PDF: ${s.error?.message}`);
+  return s.data.signedUrl;
+}
+/** Texto e depois cada PDF. Marca cada parte enviada, para uma nova tentativa não repetir o que já foi. */
+async function enviarPdfs(chat: string, lista: Nota[], prefixo: string, gravar: boolean) {
+  const partes: { n: Nota; parte: string; conteudo: () => Promise<string | { midia_url: string; midia_tipo: string }> }[] = [
+    { n: lista[0], parte: "texto", conteudo: () => Promise.resolve(mensagem(lista, true)) }];
+  for (const n of lista) {
+    partes.push({ n, parte: "nf", conteudo: async () => ({ midia_url: await linkPdf(n, "nf"), midia_tipo: "document" }) });
+    if (n.com_recibo) partes.push({ n, parte: "recibo", conteudo: async () => ({ midia_url: await linkPdf(n, "recibo"), midia_tipo: "document" }) });
+  }
+  const feitas = new Map<number, Record<string, string>>();
+  if (gravar) {
+    const { data, error } = await sb.from("notas_fiscais").select("id, whatsapp_partes").in("id", lista.map((n) => n.id));
+    if (error) throw new Error(error.message);
+    for (const d of data ?? []) feitas.set(d.id, d.whatsapp_partes ?? {});
+  }
+  for (const p of partes) {
+    const f = feitas.get(p.n.id) ?? {};
+    if (f[p.parte]) continue;
+    await enviar(chat, await p.conteudo(), `${prefixo}-${p.n.id}-${p.parte}`);
+    f[p.parte] = new Date().toISOString(); feitas.set(p.n.id, f);
+    if (gravar) await sb.from("notas_fiscais").update({ whatsapp_partes: f }).eq("id", p.n.id);
+  }
+}
+
+// Mensagem no padrão que a recepção usa (comPdf: sem links, os arquivos vão logo abaixo)
+function mensagem(lista: Nota[], comPdf = false): string {
   const n0 = lista[0];
   const nome = primeiroNome(n0.pagador_nome ?? n0.nome_fechamento ?? "");
   const outro = n0.nota_em_outro_nome && n0.tomador_nome ? primeiroNome(n0.tomador_nome) : null;
   const nfs = lista.filter((n) => n.amigo_nf_link);
-  const recibos = lista.filter((n) => n.amigo_recibo_link);
+  const recibos = lista.filter((n) => comPdf ? n.com_recibo : n.amigo_recibo_link);
   const fim = "\n\nQualquer dúvida, estamos à disposição 💗";
-  if (nfs.length === 1 && !recibos.length) {
+  if (!comPdf && nfs.length === 1 && !recibos.length) {
     return `${nome}, segue ${outro ? "a nota fiscal" : "a sua nota fiscal"}${outro ? `, no nome de ${outro}` : ""}: ${nfs[0].amigo_nf_link}${fim}`;
   }
   const varias = nfs.length > 1;
   const cab = `${nome}, ${varias ? "seguem" : "segue"} ${outro ? (varias ? "as notas fiscais" : "a nota fiscal") : (varias ? "as suas notas fiscais" : "a sua nota fiscal")}${recibos.length ? (recibos.length > 1 ? " e os recibos" : " e o recibo") : ""}${outro ? `, no nome de ${outro}` : ""}:`;
+  if (comPdf) return `${cab.replace(/:$/, ".")}${fim}`;
   const linhas: string[] = [];
   for (const n of nfs) {
     linhas.push(`${varias && n.tipo === "consulta" ? "Nota fiscal da consulta" : "Nota fiscal"}: ${n.amigo_nf_link}`);
@@ -217,13 +258,19 @@ async function avisar(texto: string) {
 // ---------- Rota ----------
 Deno.serve(async (req) => {
   if ((req.headers.get("x-admin-key") ?? "") !== (await segredo("ADMIN_KEY"))) return json({ erro: "não autorizado" }, 401);
-  const { ids = [], falha = null, teste = false, alerta = null } = await req.json().catch(() => ({}));
+  const { ids = [], falha = null, teste = false, alerta = null, teste_envio = false } = await req.json().catch(() => ({}));
   // Aviso avulso para a equipe (ex.: notas pendentes sem CPF, rotina nf-sem-cpf do banco)
   if (alerta) return json({ ok: true, aviso: await avisar(String(alerta)) });
   // teste = true: não envia nem escreve nada, só mostra a mensagem e o que seria feito (aceita notas fora da rotina automática)
   const { data: rows, error } = await sb.rpc("nf_para_entrega", { p_ids: ids });
   if (error) return json({ erro: error.message }, 500);
-  const notas = (rows ?? []).filter((n: Nota) => teste || n.entrega_auto) as Nota[];
+  const notas = (rows ?? []) as Nota[];
+  // teste_envio: manda texto e PDFs só para a conversa de alerta (André). Não grava nada e não fala com paciente
+  if (teste_envio) {
+    try { await enviarPdfs(await config("alerta_chat_id"), notas.filter(pronta), `teste-${crypto.randomUUID().slice(0, 8)}`, false); return json({ ok: true, teste_envio: notas.length }); }
+    catch (e) { return json({ ok: false, erro: (e as Error).message }, 500); }
+  }
+  const comPdf = (await config("entrega_formato")) === "pdf";
   const h = horaSP(), ini = Number(await config("entrega_hora_inicio") || 8), fimH = Number(await config("entrega_hora_fim") || 21);
   const noHorario = h >= ini && h < fimH;
   const out: any[] = [];
@@ -231,25 +278,26 @@ Deno.serve(async (req) => {
 
   // Agrupa por pagador (uma mensagem por pessoa/fechamento)
   const grupos = new Map<string, Nota[]>();
-  for (const n of notas) { const k = `${n.fechamento_id ?? n.id}|${n.pagador_celular ?? ""}`; grupos.set(k, [...(grupos.get(k) ?? []), n]); }
+  for (const n of notas) { const k = `${n.fechamento_id ?? n.id}|${n.pagador_celular ?? ""}|${n.entrega_auto ? "wa" : "sem-wa"}`; grupos.set(k, [...(grupos.get(k) ?? []), n]); }
 
   for (const [, lista] of grupos) {
     const nome = lista[0].nome_fechamento ?? lista[0].pagador_nome ?? "";
     const falhas = lista.filter((n) => n.emissao_status !== "emitida" || n.emissao_erro || n.pos_erro || !pronta(n));
     for (const n of falhas) problemas.push(`${nome}: nota ${n.tipo} ${brl(n.valor)}: ${n.emissao_erro ?? n.pos_erro ?? (n.emissao_status === "emitida" ? "links do Amigo não gerados" : `status ${n.emissao_status}`)}`);
     const prontas = lista.filter(pronta);
+    const auto = lista.every((n) => n.entrega_auto);
     if (teste) {
       let conversa: string | null = null;
       try { conversa = (lista[0].pagador_celular ?? "").length >= 10 ? ((await acharConversa(lista[0].pagador_celular!)) ? "achada" : "não achada") : "sem celular"; }
       catch (e) { conversa = `erro: ${(e as Error).message}`; }
-      out.push({ paciente: nome, celular_final: (lista[0].pagador_celular ?? "").slice(-4), conversa, prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas) : null });
+      out.push({ paciente: nome, whatsapp_auto: auto, celular_final: (lista[0].pagador_celular ?? "").slice(-4), conversa, prontas: prontas.length, total: lista.length, mensagem: prontas.length ? mensagem(prontas, comPdf) : null });
       continue;
     }
     let enviado = prontas.length > 0 && prontas.every((n) => n.whatsapp_enviado_em);
     let erroW: string | null = null;
 
     // WhatsApp: só quando todas as notas do dia desse paciente estão prontas
-    if (prontas.length && prontas.length === lista.length && !enviado) {
+    if (auto && prontas.length && prontas.length === lista.length && !enviado) {
       if (!noHorario) erroW = `fora do horário (${ini}h às ${fimH}h): vai na próxima rodada`;
       else {
         try {
@@ -257,7 +305,8 @@ Deno.serve(async (req) => {
           if (cel.length < 10) throw new Error("paciente sem celular no cadastro");
           const chat = await acharConversa(cel);
           if (!chat) throw new Error(`conversa não achada no WhatsApp de Pacientes (${cel.slice(-4)})`);
-          await enviar(chat, mensagem(prontas), `nf-entrega-${prontas.map((n) => n.id).join("-")}`);
+          if (comPdf) await enviarPdfs(chat, prontas, "nf-entrega", true);
+          else await enviar(chat, mensagem(prontas), `nf-entrega-${prontas.map((n) => n.id).join("-")}`);
           enviado = true;
         } catch (e) { erroW = (e as Error).message; problemas.push(`${nome}: WhatsApp não saiu: ${erroW}`); }
       }
@@ -270,8 +319,8 @@ Deno.serve(async (req) => {
     for (const n of lista) {
       const ok = pronta(n);
       const erro = [erroW, erroP].filter(Boolean).join(" · ") || null;
-      await sb.rpc("nf_entrega_gravar", { p_id: n.id, p_whatsapp: ok && enviado, p_planilha: ok && !erroP && enviado, p_erro: erro });
-      out.push({ id: n.id, numero: n.numero, whatsapp: ok && enviado, planilha: !erroP, erro });
+      await sb.rpc("nf_entrega_gravar", { p_id: n.id, p_whatsapp: ok && enviado, p_planilha: ok && !erroP && (enviado || !auto), p_erro: erro });
+      out.push({ id: n.id, numero: n.numero, whatsapp_auto: auto, whatsapp: ok && enviado, planilha: !erroP, erro });
     }
   }
 
