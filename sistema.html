@@ -260,6 +260,7 @@ function casca(atual) {
     <div class="links">${TELAS.map(([k, l]) => `<a href="#${k}" class="${k === atual ? "on" : ""}">${l}</a>`).join("")}</div>
     <div class="rodape">${EU.nome ? `<span>${esc(EU.nome)}</span>` : ""}<a href="./">App de fechamento</a><a href="estoque.html">App de estoque</a><a href="#" id="sair">Sair</a></div></nav><main id="tela"></main></div>`;
   const at = $(".links a.on"), mn = $("nav.menu"); if (at && mn.scrollWidth > mn.clientWidth) mn.scrollLeft = at.offsetLeft - (mn.clientWidth - at.offsetWidth) / 2;
+  document.querySelectorAll(".links a").forEach((a) => a.onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); menuIr(a.getAttribute("href").slice(1)); });
   $("#sair").onclick = async (e) => { e.preventDefault(); if (sessao()) { try { await api("logout", {}, {}); } catch {} } try { localStorage.removeItem("tm_pin"); localStorage.removeItem("tm_sessao"); } catch {} telaPin(); };
 }
 function rota() {
@@ -268,7 +269,20 @@ function rota() {
   casca(t); window.scrollTo(0, 0);
   ({ agenda: telaAgenda, conferencia: telaConferencia, atendimentos: telaAtendimentos, pacientes: telaPacientes, notas: telaNotas, estoque: telaEstoque })[t]();
 }
-function iniciar() { window.onhashchange = rota; rota(); }
+// Clique no menu: abre a área sempre na tela inicial, sem a aba, o filtro ou a busca de antes.
+// Links de dentro do sistema (ficha > emitir nota, voltar) continuam indo direto para onde apontam.
+let SUJO = false; // tem algo digitado numa tela de emitir, programar ou editar pacote
+document.addEventListener("input", (e) => { if ($("#tit") && e.target.closest && e.target.closest("#nf")) SUJO = true; });
+let BASE = null;
+function zerar(k) { const [o, b] = BASE[k]; for (const c of Object.keys(o)) if (!/^vez/.test(c)) delete o[c]; Object.assign(o, b); SUJO = false; }
+async function menuIr(k) {
+  if (SUJO && $("#tit") && !(await confirmar("Sair sem salvar?", "<p>O que você preencheu nesta tela vai se perder.</p>", "Sair"))) return;
+  zerar(k); if (location.hash.slice(1) === k) rota(); else location.hash = "#" + k;
+}
+function iniciar() {
+  BASE ||= Object.fromEntries(Object.entries({ agenda: AG, conferencia: CF, atendimentos: AT, pacientes: PC, notas: NF, estoque: ES }).map(([k, o]) => [k, [o, { ...o }]]));
+  window.onhashchange = rota; rota();
+}
 
 // ---------- AGENDA ----------
 const AG = { inicio: null, f: "todos" };
@@ -494,6 +508,7 @@ async function telaNotas() {
   const T = $("#tela");
   const dentro = NF.tab === "nova" ? "Emitir nota" : NF.tab === "pac" && NF.prog ? "Programar notas" : NF.tab === "pac" && NF.edit ? "Pacote" : "";
   if (NF.onde !== `${NF.tab}|${dentro}`) { NF.onde = `${NF.tab}|${dentro}`; window.scrollTo(0, 0); }
+  if (!dentro) SUJO = false;
   T.innerHTML = dentro ? `<button class="volta" id="volta">‹ Voltar</button><div class="topo"><h1 id="tit">${dentro}</h1></div><div id="nf" class="load">Carregando…</div>`
     : `<div class="topo"><h1>Notas fiscais</h1><button class="btn pri" id="nova">${NF.tab === "pac" ? "+ Programar" : "+ Emitir nota"}</button></div>
     <div class="tabs fixas" role="tablist">${[["pend", "Pendentes"], ["pac", "Pacotes"], ["emit", "Emitidas"]].map(([k, l]) => `<button role="tab" aria-selected="${NF.tab === k}" class="${NF.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div><div id="nf" class="load">Carregando…</div>`;
@@ -542,7 +557,7 @@ async function nfPendentes() {
     if (itens.some((x) => !(x.valor > 0))) { toast("Tem nota selecionada sem valor"); return; }
     if (zap === null) { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
     const linhas = itens.map((x) => { const n = it.find((y) => y.id === x.id); return `<li>${esc(n.nome)}: ${brl(x.valor, true)} · descritivo de <b>${x.tipo}</b>${x.data ? `, dia ${dBR(x.data)}` : ", sem data"}</li>`; }).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${linhas}</ul><p class="sub">A nota sai com a data de hoje. Recibo (só na consulta) e prontuário vêm depois, sozinhos. WhatsApp automático: <b>${zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
+    if (!(await confirmar("Emitir nota fiscal?", `<ul>${linhas}</ul><p class="sub">A nota sai com a data de hoje. Recibo (só na consulta) e prontuário vêm depois, sozinhos. WhatsApp automático: <b>${zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
     bt.disabled = true;
     try { const r = await api("nf_aprovar", {}, { itens }); toast(`${r.aprovadas} nota(s) enviadas para emissão`); setTimeout(telaNotas, 1500); } catch (e) { toast(e.message); bt.disabled = false; }
   };
@@ -732,7 +747,7 @@ function nfEmitirParcela(n, it) {
     <div class="seg" role="group" aria-label="Descritivo" style="align-self:flex-start"><button type="button" data-et="consulta">Consulta</button><button type="button" data-et="imposto">Imposto</button></div>
     <div class="row" style="align-items:flex-end"><label class="f">Valor<input type="text" inputmode="decimal" id="ev" value="${n.valor != null ? String(n.valor).replace(".", ",") : ""}" style="width:120px"></label><label class="f" id="edl">Data de consulta<input type="date" id="ed" max="${hoje()}"></label></div>
     <div class="desc" id="eds"></div>${zapSeg("ez", null)}
-    <span class="sub">Emite na Prefeitura, de verdade, com a data de hoje.</span>
+    <span class="sub">Emite de verdade, com a data de hoje.</span>
     ${prox.length ? `<div style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px"><b>Próximas parcelas do pacote</b><div id="epx" style="display:flex;flex-direction:column;gap:10px"></div></div>` : ""}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="en">Voltar</button><button class="btn pri" id="es1">Emitir nota</button></div></div>`;
   document.body.appendChild(m);
@@ -932,7 +947,7 @@ async function nfForm() {
     if (NF.linhas.some((l) => l.tipo === "consulta" && (!l.data || l.data > hoje()))) { toast("Preencha a Data de consulta (não pode ser futura)"); return; }
     if (typeof NF.zap !== "boolean") { toast("Escolha se vai no WhatsApp automático: Sim ou Não"); return; }
     const lista = NF.linhas.map((l) => `<li>${esc(cap(l.tipo))} ${brl(l.valor, true)} · ${esc(l.nome)}${l.tipo === "consulta" ? ` · descritivo com ${dBR(l.data)}` : ""}${l.recibo ? " · com recibo" : ""}</li>`).join("");
-    if (!(await confirmar("Emitir na Prefeitura?", `<ul>${lista}</ul><p class="sub">A nota sai com a data de hoje; o descritivo leva a Data de consulta. WhatsApp automático: <b>${NF.zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
+    if (!(await confirmar("Emitir nota fiscal?", `<ul>${lista}</ul><p class="sub">A nota sai com a data de hoje; o descritivo leva a Data de consulta. WhatsApp automático: <b>${NF.zap ? "Sim" : "Não"}</b>.</p>`, "Emitir"))) return;
     $("#emt").disabled = true;
     try {
       const r = await api("nf_emitir", {}, { paciente_id: NF.pac.id, chave: uuid(), whatsapp: NF.zap, itens: NF.linhas.map((l) => ({ ...l, data: l.tipo === "consulta" ? l.data : null })) });
