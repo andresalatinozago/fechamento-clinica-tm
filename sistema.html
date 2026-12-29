@@ -97,6 +97,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .fatos span{display:block;font-size:12px;color:var(--muted)}.fatos b{font-size:16px}
 .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}.secs>section{display:flex;flex-direction:column;gap:8px}.soc{display:none!important}
+.acf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .vn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:8px 14px;min-height:0;font-size:13px;text-decoration:none}.lkn{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
 .soc button{padding:7px 3px;white-space:nowrap;font-size:12.5px}
 .cx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px}
@@ -376,12 +377,12 @@ const SITCF = {
 const quando = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?";
 async function telaConferencia(atualizar) {
   const T = $("#tela");
-  T.innerHTML = `<div class="topo"><h1>Conferir agenda</h1><button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o WhatsApp e o Amigo agora… leva até 1 minuto" : "Carregando…"}</div>`;
+  T.innerHTML = `<div class="topo"><h1>Conferir agenda</h1><button class="btn pri" id="cfat">Atualizar</button></div><div id="cf" class="load">${atualizar ? "Lendo o WhatsApp e o Amigo agora… leva até 2 minutos" : "Carregando…"}</div>`;
   $("#cfat").onclick = () => telaConferencia(true);
   if (atualizar) {
     $("#cfat").disabled = true;
     const [w] = await Promise.allSettled([api("conferencia_varrer", {}, {}), api("atualizar_agenda", {}, {}), new Promise((r) => setTimeout(r, 10000))]);
-    if (w.status === "rejected") toast("WhatsApp: " + w.reason.message); else toast(`WhatsApp lido: ${w.value.conversas} conversas, ${w.value.gravados} novidades`);
+    if (w.status === "rejected") toast("WhatsApp: " + w.reason.message); else toast(w.value.faltam > 0 ? `Faltam ${w.value.faltam} conversas. Toque em Atualizar para continuar` : `WhatsApp lido por completo: ${w.value.gravados} novidades`);
   }
   let d;
   try { d = await api("conferencia"); } catch (e) { const x = $("#cf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
@@ -407,13 +408,14 @@ async function telaConferencia(atualizar) {
 // ---------- ATENDIMENTOS ----------
 const AT = { de: null, ate: null, p: "7d", f: "todos", q: "" };
 const PAG = { credito_vista: "Crédito à vista", credito_parcelado: "Crédito parcelado", debito: "Débito", pix: "Pix", ja_pago: "Já pago", misto: "Misto", dois_cartoes: "2 cartões", cartao_pix: "Cartão + Pix", dinheiro: "Dinheiro" };
-function nfResumo(nf, valor) {
+function nfResumo(nf, valor, dispensa) {
   const n = (nf || []).filter((x) => x.status !== "conciliada_prefeitura" && x.status !== "nao_encontrada" && x.status !== "sem_confirmacao");
   const em = n.filter((x) => x.status === "emitida"), pe = n.filter((x) => x.status === "pendente"), pr = n.filter((x) => x.status === "programada");
   if (pe.length) return [`A emitir (${pe.length})`, "c-warn"];
   if (em.length) return [em.map((x) => x.numero).filter(Boolean).join(", ") ? `Nota ${em.map((x) => x.numero).filter(Boolean).join(", ")}${pr.length ? ` + ${pr.length} parcelas` : ""}` : "Emitida", "c-ok"];
   if (pr.length) return [`${pr.length} parcelas programadas`, "c-info"];
-  if ((nf || []).length) return ["Ver notas", "c-gray"];
+  if (dispensa) return [dispensa === "nao_quer" ? "Não quer nota" : "Não precisa de nota", "c-gray"];
+  if ((nf || []).some((x) => x.status !== "cancelada")) return ["Ver notas", "c-gray"];
   return Number(valor) > 0 ? ["Sem nota", "c-err"] : ["Não se aplica", "c-gray"];
 }
 async function telaAtendimentos() {
@@ -436,12 +438,12 @@ async function telaAtendimentos() {
   const desenhar = () => {
     const b = AT.q.trim().toLowerCase();
     const per = dados.filter((r) => !b || String(r.nome || "").toLowerCase().includes(b));
-    const okF = { todos: () => true, valor: (r) => r.valor > 0, semnf: (r) => r.valor > 0 && ["c-err", "c-warn"].includes(nfResumo(r.nf, r.valor)[1]), japago: (r) => !(r.valor > 0) };
+    const okF = { todos: () => true, valor: (r) => r.valor > 0, japago: (r) => !(r.valor > 0) };
     const v = per.filter(okF[AT.f]), dias = [...new Set(v.map((r) => r.data))];
     $("#at").className = "nf";
-    $("#at").innerHTML = `<div class="seg" role="group" aria-label="Filtro">${[["todos", "Todos"], ["valor", "Pagos"], ["semnf", "Falta nota"], ["japago", "Já pago"]].map(([k, l]) => `<button class="${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
-      ${AT.f === "semnf" ? `<span class="sub">Pagou e ainda falta nota.</span>` : AT.f === "japago" ? `<span class="sub">Sem pagamento no dia: retorno ou já estava pago.</span>` : ""}
-      ${v.length ? dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmmaa(dd)}`}</div><div class="lst">${v.filter((r) => r.data === dd).map((r) => { const nf = nfResumo(r.nf, r.valor), t = r.paciente_id ? "button" : "div";
+    $("#at").innerHTML = `<div class="seg" role="group" aria-label="Filtro">${[["todos", "Todos"], ["valor", "Pagos"], ["japago", "Já pago"]].map(([k, l]) => `<button class="${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
+      ${AT.f === "japago" ? `<span class="sub">Sem pagamento no dia: retorno ou já estava pago.</span>` : ""}
+      ${v.length ? dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmmaa(dd)}`}</div><div class="lst">${v.filter((r) => r.data === dd).map((r) => { const nf = nfResumo(r.nf, r.valor, r.dispensa), t = r.paciente_id ? "button" : "div";
         return `<${t} class="it" ${r.paciente_id ? `data-pac="${r.paciente_id}"` : ""}><span class="l1"><span class="nm">${esc(r.nome)}</span><span class="vl">${Number(r.valor) > 0 ? brl(r.valor) : ""}</span></span>
         <span class="l2"><span class="sub">${esc(cap((r.procedimentos || []).join(", "))) || "Sem procedimento"}</span>${nf[0] === "Não se aplica" ? "" : `<span class="chip ${nf[1]}">${esc(nf[0])}</span>`}</span>
         <span class="sub" style="display:block">${junta(esc(PAG[r.pagamento] || r.pagamento || ""), esc(cap(r.origem || "")))}</span>${r.obs ? `<span class="sub" style="display:block">${esc(r.obs)}</span>` : ""}</${t}>`; }).join("")}</div>`).join("") : `<div class="card"><p class="empty">Nenhum atendimento aqui.</p></div>`}`;
@@ -533,12 +535,16 @@ const junta = (...x) => x.filter(Boolean).join(" · ");
 async function nfPendentes() {
   const h = hoje();
   const d = await api("notas", { ate: somaDias(h, 0) });
-  const it = d.pendentes || [];
-  $("#nf").outerHTML = `<div class="nf" id="nf">${it.length ? `<span class="sub">${it.length} ${it.length === 1 ? "nota pendente" : "notas pendentes"}. Marque para conferir e emitir. Toda nota sai por aqui.</span>
+  const it = d.pendentes || [], falta = d.sem_nota || [], novos = falta.filter((a) => !a.antigo), velhos = falta.filter((a) => a.antigo);
+  const linhaF = (a) => `<div class="it"><div class="l1"><span class="nm">${esc(a.nome)}</span><span class="vl">${brl(a.valor)}</span></div><div class="sub">${junta(ddmm(a.data), esc(cap((a.procedimentos || []).join(", "))))}</div>
+    <div class="acf">${a.paciente_id ? `<button class="btn sm" data-faz="${a.id}:consulta">Nota de consulta</button><button class="btn sm" data-faz="${a.id}:imposto">Nota de imposto</button>` : `<span class="sub">Sem cadastro: use + Emitir nota</span>`}<button class="lk" data-disp="${a.id}">Não precisa</button></div></div>`;
+  const blocoF = novos.length ? `<div class="dia">Pagou e está sem nota</div><div class="lst">${novos.map(linhaF).join("")}</div>` : "";
+  const blocoV = velhos.length ? `<details><summary class="sub" style="cursor:pointer;padding:10px 0">Atendimentos anteriores sem nota (${velhos.length})</summary><div class="lst">${velhos.map(linhaF).join("")}</div></details>` : "";
+  $("#nf").outerHTML = `<div class="nf" id="nf">${blocoF}${it.length ? `${blocoF ? `<div class="dia">Prontas para emitir</div>` : ""}<span class="sub">Marque a nota, confira e emita.</span>
     <div class="lst">${it.map((n) => { const indo = n.emissao_status === "aprovada" || n.emissao_status === "enviando", atras = n.prevista_para && n.prevista_para < h;
-      const st = indo ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Deu erro", "c-err"] : atras ? ["Atrasada", "c-err"] : null;
+      const st = n.parou ? ["Parou no meio", "c-err"] : indo ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" ? ["Deu erro", "c-err"] : atras ? ["Atrasada", "c-err"] : null;
       return `<div class="it" data-row="${n.id}"><label class="l1"><input type="checkbox" data-sel="${n.id}" ${indo ? "disabled" : ""}><span class="nm">${esc(n.nome)}</span><span class="vl" data-vt="${n.id}">${n.valor != null ? brl(n.valor) : "sem valor"}</span></label>
-      <div class="l2 rec"><span class="sub">${junta(cap(n.tipo || "consulta"), n.parcela ? `nota ${esc(n.parcela)}` : "", n.prevista_para ? ddmm(n.prevista_para) : "sem data", outroNome(n) ? `no nome de ${esc(n.tomador)}` : "")}</span><span style="flex:none;white-space:nowrap">${st ? `<span class="chip ${st[1]}">${st[0]}</span>` : ""}${indo ? "" : `<button class="lk" data-tira="${n.id}">Tirar</button>`}</span></div>
+      <div class="l2 rec"><span class="sub">${junta(cap(n.tipo || "consulta"), n.parcela ? `nota ${esc(n.parcela)}` : "", n.prevista_para ? ddmm(n.prevista_para) : "sem data", outroNome(n) ? `no nome de ${esc(n.tomador)}` : "")}</span><span style="flex:none;white-space:nowrap">${st ? `<span class="chip ${st[1]}">${st[0]}</span>` : ""}${n.parou ? `<button class="lk" data-ret="${n.id}">Tentar de novo</button>` : indo ? "" : `<button class="lk" data-tira="${n.id}">Tirar</button>`}</span></div>
       ${n.emissao_status === "erro" && n.erro ? `<div class="err" style="margin-top:8px">${esc(n.erro)}</div>` : ""}${nfParecida(n)}
       <div class="rec" data-ed="${n.id}" hidden><div class="g2" style="margin-top:10px">
         <label class="f">Descritivo<select data-tp="${n.id}">${["consulta", "imposto"].map((t) => `<option value="${t}" ${(n.tipo || "consulta") === t ? "selected" : ""}>${cap(t)}</option>`).join("")}</select></label>
@@ -547,7 +553,13 @@ async function nfPendentes() {
         <label class="f tudo">Nome na nota<input type="text" data-nm="${n.id}" value="${esc(n.nome_nota || n.nome || "")}"></label><label class="f tudo">CPF<input type="text" inputmode="numeric" data-cp="${n.id}" value="${esc(cpfTxt(n.cpf))}" placeholder="000.000.000-00"></label></div>
         <div class="zapl" style="margin-top:10px"><span class="row"><span class="sub">Recibo</span><span class="seg" role="group" aria-label="Recibo" data-rs="${n.id}"><button type="button" data-rc="1" class="${n.com_recibo ? "on" : ""}">Sim</button><button type="button" data-rc="0" class="${n.com_recibo ? "" : "on"}">Não</button></span></span></div>
         <div class="l2"><span class="sub">${junta(n.fonte === "planilha_nf" ? "Pacote da planilha" : n.pacote ? "Pacote do sistema" : n.avulsa ? "Nota avulsa" : `Fechamento${n.atendimento_data ? " de " + ddmm(n.atendimento_data) : ""}`, n.total ? `total ${brl(n.total)}` : "", n.pago != null && n.fonte === "app" ? `pagou ${brl(n.pago)}` : "")}</span></div></div></div>`; }).join("")}</div>
-    <div class="bar" id="barra" hidden><div class="zapl">${zapSeg("zp", null)}</div><div class="fim"><span class="tot">Total<b id="ptot"></b></span><button class="btn pri" id="aprovar">Emitir</button></div></div>` : `<div class="card"><p class="empty">Nenhuma nota pendente.</p></div>`}</div>`;
+    <div class="bar" id="barra" hidden><div class="zapl">${zapSeg("zp", null)}</div><div class="fim"><span class="tot">Total<b id="ptot"></b></span><button class="btn pri" id="aprovar">Emitir</button></div></div>` : novos.length ? "" : `<div class="card"><p class="empty">Nenhuma nota pendente.</p></div>`}${blocoV}</div>`;
+  document.querySelectorAll("[data-faz]").forEach((b) => b.onclick = async () => { const [id, tipo] = b.dataset.faz.split(":"); b.disabled = true;
+    try { const r = await api("nf_de_atendimento", {}, { id: Number(id), tipo }); NF.marca = r.notas; telaNotas(); } catch (e) { toast(e.message); b.disabled = false; } });
+  document.querySelectorAll("[data-disp]").forEach((b) => b.onclick = async () => { const a = falta.find((x) => x.id === Number(b.dataset.disp));
+    if (!(await confirmar("Este atendimento não precisa de nota?", `<p><b>${esc(a.nome)}</b> · ${brl(a.valor, true)} · ${ddmm(a.data)}</p><p class="sub">Ele sai desta lista. Se mudar de ideia, use + Emitir nota.</p>`, "Sim, não precisa", "Voltar"))) return;
+    try { await api("nf_dispensar", {}, { id: a.id }); telaNotas(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll("[data-ret]").forEach((b) => b.onclick = () => nfRetomar(b, telaNotas));
   document.querySelectorAll("[data-tira]").forEach((b) => b.onclick = async () => { if (await nfTirar(it.find((x) => x.id === Number(b.dataset.tira)))) telaNotas(); });
   const bt = $("#aprovar"); if (!bt) return;
   let zap = null; zapLiga("zp", (v) => zap = v);
@@ -584,6 +596,10 @@ const cpfTxt = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})
 const nfParecida = (n) => (n.parecidas || []).length ? `<div class="err" style="margin-top:8px">Atenção, pode ser repetida: ${n.parecidas.slice(0, 3).map((x) => x.status === "emitida" ? `NF ${esc(x.numero)} de ${brl(x.valor)} já emitida em ${ddmm(x.dia)}` : `outra pendente de ${brl(x.valor)}, ${ddmm(x.dia)}`).join("; ")}.</div>` : "";
 const outroNome = (n) => n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase();
 // Tira do sistema uma nota ainda não emitida. Não mexe em nota já emitida na Prefeitura.
+async function nfRetomar(b, depois) {
+  b.disabled = true;
+  try { await api("nf_retomar", {}, { id: Number(b.dataset.ret) }); toast("Pedido enviado. Leva alguns minutos"); depois(); } catch (e) { toast(e.message); b.disabled = false; }
+}
 async function nfTirar(n) {
   if (!(await confirmar("Tirar esta nota do sistema?", `<p><b>${esc(n.nome)}</b>${outroNome(n) ? ` · no nome de ${esc(n.tomador)}` : ""}<br>${n.parcela ? `Nota ${esc(n.parcela)} · ` : ""}${brl(n.valor, true) || "sem valor"}${n.prevista_para ? ` · ${ddmmaa(n.prevista_para)}` : ""}</p><p class="sub">Ela sai da lista e não será emitida. As outras notas do pacote continuam. Notas já emitidas não mudam.</p>`, "Tirar nota"))) return false;
   try { await api("nf_parcela_anular", {}, { id: n.id }); toast("Nota tirada do sistema"); return true; } catch (e) { toast(e.message); return false; }
@@ -913,9 +929,10 @@ async function nfEmitidasLista() {
     box.className = "nf"; box.innerHTML = it.length ? `<span class="sub">${it.length} notas${ADM() ? ` · ${brl(tot, true)} emitidos` : ""} · ○ ainda não feito</span>${dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmm(dd)}`}</div><div class="lst">${it.filter((n) => n.emitida_em === dd).map((n) => { const canc = n.status === "cancelada", min = n.cancelar_em && !canc ? (Date.now() - new Date(n.cancelar_em)) / 60000 : null, indo = min != null && !n.cancelar_erro && min < 15;
       return `<div class="it"><span class="l1">${n.paciente_id ? `<button class="nm lkn" data-fic="${n.paciente_id}">${esc(n.tomador || "")}</button>` : `<span class="nm">${esc(n.tomador || "")}</span>`}<span class="vl" ${canc ? `style="text-decoration:line-through;color:var(--muted)"` : ""}>${brl(n.valor, true)}</span></span>
       <span class="l2"><span class="sub">${junta(`NF ${esc(n.numero)}`, esc(cap(n.tipo || "")))}</span>${canc ? `<span class="chip c-err">Cancelada</span>` : ""}</span>
-      ${canc ? "" : `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>`}${canc ? ver(n) : indo ? `<div class="l2">${ver(n) || "<span></span>"}<span class="chip c-warn">Cancelando…</span></div>`
+      ${canc ? "" : `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>`}${n.parou_id && !canc ? `<div class="err" style="margin-top:8px">Faltou terminar o recibo ou o prontuário. <button class="lk" data-ret="${n.parou_id}">Tentar de novo</button></div>` : ""}${canc ? ver(n) : indo ? `<div class="l2">${ver(n) || "<span></span>"}<span class="chip c-warn">Cancelando…</span></div>`
         : `${min != null ? `<div class="err" style="margin-top:8px">Não cancelou: ${esc(n.cancelar_erro || "sem confirmação do governo")}</div>` : ""}<div class="l2">${ver(n) || "<span></span>"}${n.pode_cancelar ? `<button class="lk" data-canc="${esc(n.numero)}:${n.nacional ? 1 : 0}">Cancelar nota</button>` : ""}</div>`}</div>`; }).join("")}</div>`).join("")}` : `<div class="card"><p class="empty">Nenhuma nota nesse período.</p></div>`;
     document.querySelectorAll("[data-fic]").forEach((b) => b.onclick = () => { PC.volta = "#notas"; PC.sec = "nf"; location.hash = "#pacientes/" + b.dataset.fic; });
+    box.querySelectorAll("[data-ret]").forEach((b) => b.onclick = () => nfRetomar(b, nfEmitidasLista));
     document.querySelectorAll("[data-canc]").forEach((b) => b.onclick = () => nfCancelar(it.find((n) => `${n.numero}:${n.nacional ? 1 : 0}` === b.dataset.canc)));
   } catch (e) { if (eu === NF.vezE) { box.className = "err"; box.textContent = e.message; } }
 }

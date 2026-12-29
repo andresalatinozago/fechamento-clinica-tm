@@ -7,7 +7,7 @@
 // e grava em public.conferencia_whatsapp. A comparação com o Amigo é a função sistema_conferencia.
 // Chamada só pelo servidor do site (Edge Function sistema) com x-admin-key.
 // O Metrics limita pedidos por minuto: ritmo de 2 conversas por vez e teto de 110 s por clique.
-// Se o tempo acabar, a leitura fica parcial (não conta como completa) e o próximo clique recomeça do mesmo dia.
+// Se o tempo acabar, a leitura fica parcial e o próximo clique continua: conversa já lida e sem mensagem nova é pulada (conferencia_lidas).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -117,12 +117,18 @@ Deno.serve(async (req) => {
       if (p >= (r.total_pages ?? 1)) break;
     }
     // 2. mensagens de cada uma
+    const { data: jl, error: ej } = await sb.from("conferencia_lidas").select("chat_id, lida_em").gte("lida_em", `${desde}T00:00:00-03:00`).limit(5000);
+    if (ej) throw new Error(ej.message);
+    const ja = new Map((jl ?? []).map((x: any) => [String(x.chat_id), Date.parse(x.lida_em)]));
+    const falta = chats.filter((c) => !((ja.get(String(c.id)) ?? 0) > Date.parse(c.last_active_at)));
+    const prontas: { chat_id: string; lida_em: string }[] = [];
     const achados: any[] = [];
     let erros = 0, lidas = 0; const motivos: string[] = [];
     const LIMITE = t0 + 110_000;
-    chats.sort((a, b) => String(b.last_active_at).localeCompare(String(a.last_active_at))); // mais recentes primeiro
-    await emLotes(chats, 2, async (c) => {
+    falta.sort((a, b) => String(b.last_active_at).localeCompare(String(a.last_active_at))); // mais recentes primeiro
+    await emLotes(falta, 2, async (c) => {
       if (Date.now() > LIMITE) return;
+      const lida_em = new Date().toISOString();
       try {
         const r = await ferramenta("get_chat_messages", { chat_id: c.id, date_from: desde, limit: 200 });
         const tel = String(r.conversa?.contact_phone ?? c.contact_phone ?? "").replace(/\D/g, "");
@@ -137,13 +143,14 @@ Deno.serve(async (req) => {
             achados.push({ tipo: "desmarcou", nome, telefone: tel, dia: null, hora: null, mensagem_em: m.created_at, trecho: txt.slice(0, 200), chat_id: c.id });
           }
         }
-        lidas++;
+        lidas++; prontas.push({ chat_id: String(c.id), lida_em });
       } catch (e) { erros++; if (motivos.length < 3) motivos.push((e as Error).message.slice(0, 160)); }
     });
     const { data: gravados, error: e1 } = await sb.rpc("conferencia_gravar", { p_itens: achados });
     if (e1) throw new Error(e1.message);
-    const completa = erros === 0 && lidas === chats.length;
-    const det = { desde, conversas: chats.length, lidas, completa, achados: achados.length, gravados, conversas_com_erro: erros, motivos, segundos: Math.round((Date.now() - t0) / 1000) };
+    if (prontas.length) { const { error } = await sb.from("conferencia_lidas").upsert(prontas); if (error) throw new Error(error.message); }
+    const completa = erros === 0 && lidas === falta.length;
+    const det = { desde, conversas: chats.length, lidas, faltam: falta.length - lidas, completa, achados: achados.length, gravados, conversas_com_erro: erros, motivos, segundos: Math.round((Date.now() - t0) / 1000) };
     await sb.rpc("conferencia_varredura_fim", { p_run: run, p_ok: completa, p_detalhes: det, p_erro: null });
     return json({ ok: true, ...det });
   } catch (e) {

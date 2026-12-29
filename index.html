@@ -182,7 +182,7 @@
   <div class="card" id="card-nf">
     <h2>Nota fiscal <span class="req">*</span></h2>
     <div class="chips" id="nfs"></div>
-    <div class="hint">Aqui você só registra a nota. Ela aparece em Pendentes, no sistema, e é emitida por lá.</div>
+    <div class="hint"><b>Com nota</b> e <b>Nota depois</b> aparecem em Pendentes, no sistema, e a nota é emitida por lá. <b>Não quer nota</b> não vira pendência.</div>
     <div id="box-nf" class="hide">
       <div class="sec-t">Notas de consulta</div>
       <div class="row2">
@@ -642,7 +642,9 @@ async function salvar(){
     $("ok-sub").textContent = `${fmtBRL(c.dados.valor_pago)} · ${c.dados.procedimentos.join(", ")}`;
     const pl = r.repetido ? "já estava salvo" : r.planilha?.status==="ok" ? `<b>lançado</b> na linha ${r.planilha.linha}` :
       r.planilha?.status==="duplicado" ? "já estava na planilha hoje, não lancei de novo" : `<span style="color:var(--err)">não entrou (${esc(r.planilha?.erro||"erro")}). Avise o André.</span>`;
-    $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li><li>Prontuário: na fila do fechamento do dia</li>`;
+    $("ok-lista").innerHTML = `<li>Planilha: ${pl}</li><li>Recibo: ${r.recibo?"<b>guardado</b>":"sem recibo (não houve pagamento)"}</li>`;
+    if(c.dados.nf_tipo==="depois") $("ok-lista").innerHTML += `<li>Nota fiscal: fica esperando no sistema, em Notas fiscais, Pendentes</li>`;
+    if(c.dados.nf_tipo==="nao_quer") $("ok-lista").innerHTML += `<li>Nota fiscal: paciente não quer</li>`;
     if(r.notas?.length) $("ok-lista").innerHTML += `<li>Notas fiscais: ${r.notas.length===1?"1 nota registrada":r.notas.length+" notas registradas"}. Para emitir: sistema, Notas fiscais, Pendentes${r.abas_notas?.status==="erro"?` <span style="color:var(--err)">(aba de notas não atualizou, avise o André)</span>`:""}</li>`;
     tela("ok");
   }catch(e){
@@ -696,7 +698,7 @@ $("arq").onchange=(e)=>escolherArquivo(e.target.files[0]);
 $("pin").addEventListener("keydown",e=>{ if(e.key==="Enter") entrar(); });
 st=estadoInicial();
 montarFormas(); montarOrigens();
-chips($("nfs"), [["nao_pagou","Não pagou"],["nao","Sem nota"],["com","Com nota"]], false, (v)=>escolherNF(v,false));
+chips($("nfs"), [["nao_pagou","Não pagou"],["com","Com nota"],["depois","Nota depois"],["nao_quer","Não quer nota"]], false, (v)=>escolherNF(v,false));
 // mudou a data do atendimento: acompanha nas notas em que a data da consulta não foi mexida
 $("nf-ival").addEventListener("input",()=>{ st.ivalTocado=true; });
 ["nf-cval","nf-ult","nf-ival"].forEach(i=>mascara($(i)));

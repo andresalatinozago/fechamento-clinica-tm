@@ -190,6 +190,15 @@ Deno.serve(async (req) => {
         if (!id) return json({ erro: "id inválido" }, 400);
         return json(await rpc("sistema_atendimentos_paciente", { p_id: id }));
       }
+      // Pagou e está sem nota: vira pendente (consulta ou imposto) ou é dispensada
+      case "nf_de_atendimento":
+      case "nf_dispensar":
+      case "nf_retomar": {
+        const id = Number(corpo.id) || 0;
+        const r: any = acao === "nf_de_atendimento" ? await rpc("sistema_nf_de_atendimento", { p_atendimento: id, p_tipo: String(corpo.tipo ?? ""), p_por: por })
+          : await rpc(acao === "nf_dispensar" ? "sistema_nf_dispensar" : "sistema_nf_retomar", acao === "nf_dispensar" ? { p_atendimento: id, p_por: por } : { p_id: id, p_por: por });
+        return json(r, r?.ok === false ? 400 : 200);
+      }
       // Nota avulsa: só coloca em Pendentes (28/12/2026). A emissão é só por nf_aprovar.
       case "nf_avulsa": {
         const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).slice(0, 20).map((x: any) => ({

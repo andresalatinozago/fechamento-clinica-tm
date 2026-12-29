@@ -56,7 +56,9 @@ export const ORIGENS: Record<string, string> = {
 };
 
 export const NF_TIPOS: Record<string, string> = {
-  nao: "",
+  nao: "", // "Sem nota" das telas antigas: conta como pendente
+  depois: "nota depois",
+  nao_quer: "não quer nota",
   nao_pagou: "não pagou",
   com: "", // texto montado a partir das notas (textoNF)
   // legado (versões antigas do app)
