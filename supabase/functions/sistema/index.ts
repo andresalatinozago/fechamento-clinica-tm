@@ -91,7 +91,9 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const acao = url.searchParams.get("acao") ?? "";
   try {
-    const corpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    // A chegada de mercadoria vem com foto (multipart) e segue inteira para a função estoque
+    const bruto = acao === "estoque_entrada" && req.method === "POST" ? await req.arrayBuffer() : null;
+    const corpo = req.method === "POST" && !bruto ? await req.json().catch(() => ({})) : {};
     if (acao === "login") {
       const r = await rpc("sistema_login", { p_login: String(corpo.login ?? "").slice(0, 60), p_senha: String(corpo.senha ?? "").slice(0, 200) });
       const bl = await trava(req, !!r);
@@ -150,6 +152,14 @@ Deno.serve(async (req) => {
       case "atendimentos": {
         const [d, a] = datas(url, "de", "ate");
         return json({ itens: await rpc("sistema_atendimentos", { p_de: d, p_ate: a }) });
+      }
+
+      case "atendimento":
+      case "paciente_amigo": {
+        const id = Number(url.searchParams.get("id"));
+        if (!id) return json({ erro: "id inválido" }, 400);
+        const d = acao === "atendimento" ? await rpc("sistema_atendimento", { p_id: id }) : await rpc("sistema_paciente_amigo", { p_amigo: id });
+        return d ? json(d) : json({ erro: "Não encontrado" }, 404);
       }
 
       case "pacientes":
@@ -315,6 +325,25 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
+      // Chegada e contagem pelo sistema: a chegada usa a mesma função do app de estoque (uma regra só)
+      case "estoque_listas":
+      case "estoque_entrada": {
+        const h: Record<string, string> = { "x-app-pin": await segredo("APP_PIN") };
+        if (acao === "estoque_entrada") { if (!bruto) return json({ erro: "dados inválidos" }, 400); h["content-type"] = req.headers.get("content-type") ?? ""; }
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/estoque?acao=${acao === "estoque_listas" ? "listas" : "entrada"}`, { method: bruto ? "POST" : "GET", headers: h, body: bruto ?? undefined });
+        const j: any = await r.json().catch(() => null);
+        if (!r.ok || !j) return json({ erro: j?.erro || `O estoque não respondeu (${r.status})` }, r.status === 400 ? 400 : 502);
+        if (acao === "estoque_entrada") return json(j);
+        return json({ fornecedores: j.fornecedores ?? [], produtos: (j.produtos ?? []).map((p: any) => ({ produto_id: p.produto_id, nome: p.nome, categoria: p.categoria, unidade: p.unidade,
+          unidade_compra: p.unidade_compra, fator_compra: p.fator_compra, controla_lote: p.controla_lote, saldo: p.saldo, tem_registro: p.tem_registro })) });
+      }
+      case "estoque_contagem": {
+        const itens = (Array.isArray(corpo.itens) ? corpo.itens : []).slice(0, 500).map((x: any) => ({ produto_id: Number(x?.produto_id), contado: x?.contado === "" || x?.contado == null ? NaN : Number(x.contado) }));
+        if (!/^[0-9a-f-]{36}$/i.test(String(corpo.id ?? ""))) return json({ erro: "id inválido" }, 400);
+        if (!itens.length || itens.some((x: any) => !x.produto_id || !Number.isFinite(x.contado) || x.contado < 0) || new Set(itens.map((x: any) => x.produto_id)).size !== itens.length) return json({ erro: "Confira as quantidades" }, 400);
+        await rpc("estoque_registrar_contagem", { p_itens: itens, p_obs: String(corpo.obs ?? "").trim().slice(0, 300) || null, p_data: null, p_id: corpo.id });
+        return json({ ok: true, itens: itens.length });
+      }
       case "estoque_historico": {
         const dias = Math.min(Math.max(Number(url.searchParams.get("dias")) || 90, 1), 730);
         return json({ eventos: await rpc("sistema_estoque_historico", { p_dias: dias }) });

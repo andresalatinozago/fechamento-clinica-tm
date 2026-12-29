@@ -30,6 +30,20 @@ async function segredo(nome: string): Promise<string> {
   if (!data) throw new Error(`Segredo ${nome} não configurado`);
   return (cache[nome] = String(data).trim());
 }
+
+// ---------- Trava de tentativas do PIN (ops.pin_tentativas) ----------
+// Bloqueia o IP depois de 10 erros em 15 min. Devolve um Response 429 se bloqueado, senão null.
+function ipDe(req: Request) {
+  return (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim();
+}
+async function trava(req: Request, ok: boolean): Promise<Response | null> {
+  const { data, error } = await sb.rpc("pin_tentativa", { p_ip: ipDe(req), p_ok: ok });
+  if (error) { console.error("pin_tentativa", error.message); return null; } // falha da trava não derruba o app
+  const s = Number(data) || 0;
+  if (s > 0) return json({ erro: `Muitas tentativas erradas. Tente de novo em ${Math.ceil(s / 60)} min.`, bloqueado_seg: s }, 429);
+  if (!ok) await new Promise((r) => setTimeout(r, 1000));
+  return null;
+}
 async function config(chave: string): Promise<string> {
   const { data } = await sb.rpc("ops_config", { p_chave: chave });
   return String(data ?? "");
@@ -138,7 +152,7 @@ async function rotaEntrada(req: Request) {
   if (foto instanceof File && foto.size > 0) {
     const ext = (foto.name.split(".").pop() || (foto.type.includes("pdf") ? "pdf" : "jpg")).toLowerCase();
     const dia = String(d.data_chegada || hojeSP()).slice(0, 10);
-    const forn = String(d.fornecedor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sem-fornecedor";
+    const forn = String(d.fornecedor ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sem-fornecedor";
     caminho = `${dia.slice(0, 4)}/${dia.slice(5, 7)}/${dia}_${forn}_${String(d.id).slice(0, 8)}.${ext}`;
     const up = await sb.storage.from("estoque-nf").upload(caminho, foto, { contentType: foto.type || "image/jpeg", upsert: true });
     if (up.error) return json({ erro: `Foto não subiu: ${up.error.message}` }, 500);
@@ -166,7 +180,10 @@ Deno.serve(async (req) => {
   try {
     if (acao !== "resumo") {
       const pin = req.headers.get("x-app-pin") ?? "";
-      if (!pin || pin !== (await segredo("APP_PIN"))) return json({ erro: "PIN inválido" }, 401);
+      const ok = !!pin && pin === (await segredo("APP_PIN"));
+      const bloq = await trava(req, ok);
+      if (bloq) return bloq;
+      if (!ok) return json({ erro: "PIN inválido" }, 401);
       if (acao === "ping") return json({ ok: true });
       if (acao === "listas") return await rotaListas();
       if (acao === "foto") return await rotaFoto(url);
@@ -184,7 +201,13 @@ Deno.serve(async (req) => {
       }
       return json({ erro: "Rota desconhecida" }, 404);
     }
-    if ((req.headers.get("x-admin-key") ?? "") !== (await segredo("ADMIN_KEY"))) return json({ erro: "não autorizado" }, 401);
+    {
+      const adm = req.headers.get("x-admin-key") ?? "";
+      const ok = !!adm && adm === (await segredo("ADMIN_KEY"));
+      const bloq = await trava(req, ok);
+      if (bloq) return bloq;
+      if (!ok) return json({ erro: "não autorizado" }, 401);
+    }
     {
       const { texto, tem } = await montarResumo();
       if (url.searchParams.get("enviar") === "0") return json({ ok: true, texto, tem });

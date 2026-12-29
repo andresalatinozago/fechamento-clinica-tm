@@ -97,6 +97,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .fatos span{display:block;font-size:12px;color:var(--muted)}.fatos b{font-size:16px}
 .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}.secs>section{display:flex;flex-direction:column;gap:8px}.soc{display:none!important}
+.det{margin:0}.det div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.det div:first-child{border-top:0}.det dt{color:var(--muted)}.det dd{margin:0;overflow-wrap:anywhere}
+.acs .btn{min-height:48px}.ck{display:flex;gap:10px;align-items:center;font-size:14px;min-height:36px}.pes .ck input,.ck input{width:20px;height:20px;min-height:0;flex:none;margin:0;padding:0}.sv .li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line2);padding:10px 0;font-size:14px}.sv>b{display:block;margin-bottom:8px}.cxi{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px}.conv:empty{display:none}.lst>.it.ct{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px;align-items:center}.ct .f{text-align:center}.ct input{text-align:center;font-size:18px}
 .acf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .vn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:8px 14px;min-height:0;font-size:13px;text-decoration:none}.lkn{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
 .soc button{padding:7px 3px;white-space:nowrap;font-size:12.5px}
@@ -207,8 +209,8 @@ async function api(acao, params = {}, body) {
   const q = new URLSearchParams({ acao, ...params });
   const r = await fetch(`${API}?${q}`, {
     method: body ? "POST" : "GET",
-    headers: { ...(sessao() ? { "x-sessao": sessao() } : { "x-app-pin": pin() }), authorization: `Bearer ${ANON}`, apikey: ANON, ...(body ? { "content-type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { ...(sessao() ? { "x-sessao": sessao() } : { "x-app-pin": pin() }), authorization: `Bearer ${ANON}`, apikey: ANON, ...(body && !(body instanceof FormData) ? { "content-type": "application/json" } : {}) },
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && acao !== "login") { try { localStorage.removeItem("tm_sessao"); } catch {} telaPin(j.erro || "Entre de novo."); throw new Error("PIN"); }
@@ -274,16 +276,23 @@ function rota() {
 // Clique no menu: abre a área sempre na tela inicial, sem a aba, o filtro ou a busca de antes.
 // Links de dentro do sistema (ficha > emitir nota, voltar) continuam indo direto para onde apontam.
 let SUJO = false; // tem algo digitado numa tela de emitir, programar ou editar pacote
-document.addEventListener("input", (e) => { if ($("#tit") && e.target.closest && e.target.closest("#nf")) SUJO = true; });
+document.addEventListener("input", (e) => { if ($("#tit") && e.target.closest && e.target.closest("#nf, #es")) SUJO = true; });
 let BASE = null;
+// Voltar leva para a tela de onde a pessoa veio (agenda, atendimento, cadastro, notas)
+let PILHA = [], ONDE = "", VOLTANDO = false;
+function voltar(padrao) {
+  const h = PILHA.length ? PILHA.pop() || "#agenda" : padrao;
+  if (h === location.hash) return rota();
+  VOLTANDO = true; location.hash = h;
+}
 function zerar(k) { const [o, b] = BASE[k]; for (const c of Object.keys(o)) if (!/^vez/.test(c)) delete o[c]; Object.assign(o, b); SUJO = false; }
 async function menuIr(k) {
   if (SUJO && $("#tit") && !(await confirmar("Sair sem salvar?", "<p>O que você preencheu nesta tela vai se perder.</p>", "Sair"))) return;
-  zerar(k); if (location.hash.slice(1) === k) rota(); else location.hash = "#" + k;
+  zerar(k); PILHA = []; if (location.hash.slice(1) === k) rota(); else { VOLTANDO = true; location.hash = "#" + k; }
 }
 function iniciar() {
   BASE ||= Object.fromEntries(Object.entries({ agenda: AG, conferencia: CF, atendimentos: AT, pacientes: PC, notas: NF, estoque: ES }).map(([k, o]) => [k, [o, { ...o }]]));
-  window.onhashchange = rota; rota();
+  ONDE = location.hash; window.onhashchange = () => { if (!VOLTANDO) PILHA.push(ONDE); VOLTANDO = false; ONDE = location.hash; rota(); }; rota();
 }
 
 // ---------- AGENDA ----------
@@ -341,17 +350,19 @@ async function telaAgenda() {
     <span class="res">Na semana: <b>${ativos.length}</b> pacientes · <b>${itens.filter((a) => a.status === "confirmado").length}</b> confirmados · <b>${itens.filter((a) => a.status === "atendido").length}</b> atendidos${desm ? ` · <b style="color:var(--err)">${desm}</b> desmarcaram` : ""}</span>
     ${nesta && grupos.length ? `<details class="cx" id="envs" ${AG.env ? "open" : ""}><summary>Envios de hoje <span class="chip ${nPend ? "c-warn" : "c-ok"}">${nPend ? `Faltam ${nPend}` : "Tudo enviado"}</span></summary>
       <p class="sub" style="margin:0 0 10px">Quem já veio: WhatsApp de Pacientes. Quem é novo: número de agendamento. Marque quando enviar.</p>
-      <div class="env">${grupos.map((g) => `<div><b style="font-size:13px;color:var(--muted)">${g.l}</b>${g.it.map(({ a, x }) => `<div class="li"><div><b>${esc(a.nome)}</b><div class="sub">${SEM[dow(a.dia)]} ${ddmm(a.dia)} às ${a.hora} · ${esc(a.evento || "")} · ${a.ja_veio ? "Pacientes" : "Agendamento"}</div></div>
+      <div class="env">${grupos.map((g) => `<div><b style="font-size:13px;color:var(--muted)">${g.l}</b>${g.it.map(({ a, x }) => `<div class="li"><div><button class="lkn" data-fa="${a.paciente_id || "a" + a.patient_id}">${esc(a.nome)}</button><div class="sub">${SEM[dow(a.dia)]} ${ddmm(a.dia)} às ${a.hora} · ${esc(a.evento || "")} · ${a.ja_veio ? "Pacientes" : "Agendamento"}</div></div>
       <button class="btn sm ${x.feito ? "ok" : ""}" data-env="${a.id}" data-tipo="${x.tipo}" data-m="${x.feito ? 0 : 1}">${x.feito ? "Enviado ✓" : "Marcar"}</button></div>`).join("")}</div>`).join("")}</div></details>` : ""}
     <div class="seg nfseg" role="group" aria-label="Filtro" style="display:flex">${[["todos", "Todos"], ["pend", "Falta enviar"], ["desm", "Desmarcados"]].map(([k, l]) => `<button style="flex:1" class="${AG.f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
     <div class="week">${dias.map((dia) => {
       const doDia = itens.filter((a) => a.dia === dia); const v = doDia.filter(filtro);
       return `<div class="day ${dia === h ? "hoje" : ""} ${dia === AG.dia ? "sel" : ""}"><h3>${SEM[dow(dia)]} ${ddmm(dia)}${dia === h ? " · hoje" : ""}<small>${doDia.filter((a) => a.status !== "desmarcou").length}</small></h3>
       ${v.map((a) => { const st = chipSt[a.status] || [a.status, "c-gray"]; const x = acaoDoDia(a, h);
-        return `<div class="ag ${cls(a)}"><div class="h"><b>${a.hora}</b><span class="chip ${st[1]}">${st[0]}</span></div><span class="nm">${esc(a.nome)}</span><span class="ev">${esc(a.evento || "")}</span>
+        return `<div class="ag ${cls(a)}"><div class="h"><b>${a.hora}</b><span class="chip ${st[1]}">${st[0]}</span></div>${a.paciente_id || a.patient_id ? `<button class="nm lkn" data-fa="${a.paciente_id || "a" + a.patient_id}">${esc(a.nome)}</button>` : `<span class="nm">${esc(a.nome)}</span>`}<span class="ev">${esc(a.evento || "")}${a.atendimento_id ? ` · <button class="lkn" data-at="${a.atendimento_id}">Ver atendimento</button>` : ""}</span>
         ${x ? `<span class="ac ${x.feito ? "c-ok" : "c-warn"}">${esc(x.txt)}</span>` : ""}</div>`; }).join("") || `<span class="sub" style="padding:10px 2px">${AG.f === "todos" ? "Ninguém marcado." : "Nada neste filtro."}</span>`}</div>`;
     }).join("")}</div>
     <p class="sub" style="margin:0">Amigo lido em ${d.atualizado_em ? new Date(d.atualizado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "?"}. Atualiza sozinho a cada 15 min.</p>`;
+    document.querySelectorAll("#ag [data-fa]").forEach((b) => b.onclick = () => { PC.sec = "at"; location.hash = "#pacientes/" + b.dataset.fa; });
+    document.querySelectorAll("#ag [data-at]").forEach((b) => b.onclick = () => { location.hash = "#atendimentos/" + b.dataset.at; });
     if ($("#envs")) $("#envs").ontoggle = () => { AG.env = $("#envs").open; };
     document.querySelectorAll("[data-dia]").forEach((b) => b.onclick = () => { AG.dia = b.dataset.dia; desenha(); });
     document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { AG.f = b.dataset.f; desenha(); });
@@ -418,7 +429,49 @@ function nfResumo(nf, valor, dispensa) {
   if ((nf || []).some((x) => x.status !== "cancelada")) return ["Ver notas", "c-gray"];
   return Number(valor) > 0 ? ["Sem nota", "c-err"] : ["Não se aplica", "c-gray"];
 }
+// Notas de um atendimento: situação e o que dá para fazer com cada uma
+function notaLinha(n, dono) {
+  const indo = n.status === "pendente" && ["aprovada", "enviando"].includes(n.emissao_status), ok = (b, l) => `<span class="${b ? "s" : ""}">${b ? "✓" : "○"} ${l}</span>`;
+  const st = n.parou ? ["Parou no meio", "c-err"] : indo ? ["Emitindo…", "c-info"] : n.emissao_status === "erro" && n.status === "pendente" ? ["Deu erro", "c-err"] : n.status === "emitida" ? ["Emitida", "c-ok"] : n.status === "pendente" ? ["Pendente", "c-warn"] : n.status === "programada" ? ["Programada", "c-info"] : n.status === "cancelada" ? ["Cancelada", "c-err"] : [cap(String(n.status || "").replace(/_/g, " ")), "c-gray"];
+  return `<div class="it"><div class="l1"><span class="nm">${n.numero ? `NF ${esc(n.numero)} · ` : ""}${esc(cap(n.tipo || "Nota"))}</span><span class="vl">${n.valor != null ? brl(n.valor) : ""}</span></div>
+    <div class="l2"><span class="sub">${junta(n.emitida_em ? `emitida em ${ddmmaa(n.emitida_em)}` : n.prevista_para ? `para ${ddmmaa(n.prevista_para)}` : "", n.parcela ? `nota ${esc(n.parcela)}` : "", n.tomador && n.tomador.trim().toLowerCase() !== String(dono || "").trim().toLowerCase() ? `no nome de ${esc(n.tomador)}` : "")}</span><span class="chip ${st[1]}">${esc(st[0])}</span></div>
+    ${n.status === "emitida" && n.rotina ? `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>` : ""}
+    ${n.erro && n.status === "pendente" ? `<div class="err" style="margin-top:8px">${esc(n.erro)}</div>` : ""}
+    ${n.link ? `<a class="btn vn" href="${esc(n.link)}" target="_blank" rel="noopener">Ver nota</a>` : ""}${n.parou ? `<button class="btn vn" data-ret="${n.id}">Tentar de novo</button>` : n.status === "pendente" && !indo ? `<button class="btn vn" data-conf="${n.id}">Conferir e emitir</button>` : ""}</div>`;
+}
+async function telaAtendimento(id) {
+  const T = $("#tela"); window.scrollTo(0, 0);
+  T.innerHTML = `<button class="volta" id="volta">‹ Voltar</button><div id="ax" class="load">Carregando…</div>`;
+  $("#volta").onclick = () => voltar("#atendimentos");
+  let d; try { d = await api("atendimento", { id }); } catch (e) { if ($("#ax")) $("#ax").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!$("#ax")) return;
+  const f = d.fechamento, g = d.agenda, MET = { pix: "Pix", debito: "Débito", dinheiro: "Dinheiro", ja_pago: "Já estava pago", credito: "Crédito", cartao: "Cartão", credito_vista: "Crédito à vista", credito_parcelado: "Crédito" };
+  const li = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : "";
+  const pago = Number(d.valor) > 0, pgs = f && pago ? (f.pagamentos || []).filter((x) => Number(x.valor) > 0) : [];
+  const pagou = pgs.length ? pgs.map((x) => `${MET[x.metodo] || esc(cap(x.metodo || ""))}${Number(x.parcelas) > 1 ? ` em ${Number(x.parcelas)}x` : ""}${pgs.length > 1 ? `: ${brl(x.valor)}` : ""}`).join("<br>") : esc(PAG[d.pagamento] || d.pagamento || "");
+  const prox = f && f.proxima ? `${ddmmaa(f.proxima.slice(0, 10))}${f.proxima.slice(11) !== "00:00" ? ` às ${f.proxima.slice(11)}` : ""}` : f && f.agendou === false ? "Não agendou" : "";
+  const vivas = (d.notas || []).filter((n) => n.status !== "cancelada"), falta = pago && !vivas.length && !d.dispensa && d.data >= "2026-12-01";
+  const hora = (g && g.hora) || (f && f.hora);
+  $("#ax").className = "nf"; $("#ax").innerHTML = `<div class="topo" style="align-items:flex-start"><div style="min-width:0"><h1>${d.paciente_id ? `<button class="lkn" id="cad">${esc(d.nome)}</button>` : esc(d.nome)}</h1><span class="sub">${SEM[dow(d.data)]}, ${ddmmaa(d.data)}${hora ? ` às ${hora}` : ""}</span></div>${d.paciente_id ? `<button class="btn" id="cad2">Ver cadastro</button>` : ""}</div>
+    <div class="fatos"><div><span>Valor pago</span><b>${pago ? brl(d.valor, true) : "Sem pagamento"}</b></div><div><span>Nota fiscal</span><b>${esc(nfResumo(d.notas, d.valor, d.dispensa)[0])}</b></div></div>
+    <div class="dia">Atendimento</div>
+    <dl class="cx det">${li("Procedimento", esc(cap((d.procedimentos || []).join(", "))))}${li("Agenda", g ? junta(esc(g.evento || ""), esc(cap(String(g.status || "").replace(/_/g, " ")))) : "")}${li("Profissional", esc(g?.profissional || ""))}${li("Pagamento", pagou)}${li("Produtos usados", (d.produtos || []).map((x) => `${Number(x.qtd)} × ${esc(x.nome)}`).join("<br>"))}${li("Próxima consulta", prox)}${li("Como conheceu", esc(cap(d.origem || "")))}${li("Observação", esc(d.obs || ""))}${li("Controle", f ? (f.planilha === "ok" ? `Lançado em ${esc(f.planilha_aba || "")}, linha ${f.planilha_linha}` : f.planilha === "duplicado" ? "Já estava na planilha" : "Não entrou na planilha") : "Lançado direto na planilha")}</dl>
+    ${f && f.recibo ? `<a class="btn" style="align-self:flex-start;text-decoration:none" href="${API.replace(/sistema$/, "fechamento")}?acao=recibo&t=${encodeURIComponent(f.recibo)}" target="_blank" rel="noopener">Ver comprovante de pagamento</a>` : ""}
+    <div class="dia">Notas fiscais</div>
+    ${(d.notas || []).length ? `<div class="lst">${d.notas.map((n) => notaLinha(n, d.nome)).join("")}</div>` : ""}
+    ${falta ? `<div class="card"><p style="margin:0">Pagou e está sem nota.</p><div class="acf">${d.paciente_id ? `<button class="btn sm" data-faz="consulta">Nota de consulta</button><button class="btn sm" data-faz="imposto">Nota de imposto</button>` : `<span class="sub">Sem cadastro: use + Emitir nota</span>`}<button class="lk" id="disp">Não precisa</button></div></div>` : !(d.notas || []).length ? `<div class="card"><p class="empty">${d.dispensa === "nao_quer" ? "Paciente não quer nota." : d.dispensa ? "Marcado como não precisa de nota." : pago ? "Nenhuma nota ligada a este atendimento." : "Sem pagamento, sem nota."}</p></div>` : ""}
+    ${(d.perto || []).length ? `<div class="dia">Outras notas do paciente perto desta data</div><div class="lst">${d.perto.map((n) => notaLinha(n, d.nome)).join("")}</div>` : ""}`;
+  const cad = () => { PC.sec = "at"; location.hash = "#pacientes/" + d.paciente_id; };
+  if ($("#cad")) { $("#cad").onclick = cad; $("#cad2").onclick = cad; }
+  const emitir = (ids) => { NF.tab = "pend"; NF.prog = null; NF.edit = null; NF.marca = ids; location.hash = "#notas"; };
+  document.querySelectorAll("#ax [data-conf]").forEach((b) => b.onclick = () => emitir([Number(b.dataset.conf)]));
+  document.querySelectorAll("#ax [data-ret]").forEach((b) => b.onclick = () => nfRetomar(b, () => telaAtendimento(id)));
+  document.querySelectorAll("#ax [data-faz]").forEach((b) => b.onclick = async () => { b.disabled = true; try { emitir((await api("nf_de_atendimento", {}, { id, tipo: b.dataset.faz })).notas); } catch (e) { toast(e.message); b.disabled = false; } });
+  if ($("#disp")) $("#disp").onclick = async () => { if (await nfDispensar(d)) telaAtendimento(id); };
+}
 async function telaAtendimentos() {
+  const idA = Number(location.hash.split("/")[1] || 0);
+  if (idA) return telaAtendimento(idA);
   const h = hoje();
   const P = { hoje: ["Hoje", h, h], ontem: ["Ontem", somaDias(h, -1), somaDias(h, -1)], sem: ["Esta semana", segundaDe(h), h], "7d": ["Últimos 7 dias", somaDias(h, -6), h],
     mes: ["Este mês", h.slice(0, 8) + "01", h], mesp: ["Mês passado", somaDias(h.slice(0, 8) + "01", -1).slice(0, 8) + "01", somaDias(h.slice(0, 8) + "01", -1)] };
@@ -443,12 +496,12 @@ async function telaAtendimentos() {
     $("#at").className = "nf";
     $("#at").innerHTML = `<div class="seg" role="group" aria-label="Filtro">${[["todos", "Todos"], ["valor", "Pagos"], ["japago", "Já pago"]].map(([k, l]) => `<button class="${AT.f === k ? "on" : ""}" data-ff="${k}">${l}</button>`).join("")}</div>
       ${AT.f === "japago" ? `<span class="sub">Sem pagamento no dia: retorno ou já estava pago.</span>` : ""}
-      ${v.length ? dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmmaa(dd)}`}</div><div class="lst">${v.filter((r) => r.data === dd).map((r) => { const nf = nfResumo(r.nf, r.valor, r.dispensa), t = r.paciente_id ? "button" : "div";
-        return `<${t} class="it" ${r.paciente_id ? `data-pac="${r.paciente_id}"` : ""}><span class="l1"><span class="nm">${esc(r.nome)}</span><span class="vl">${Number(r.valor) > 0 ? brl(r.valor) : ""}</span></span>
+      ${v.length ? dias.map((dd) => `<div class="dia">${dd === h ? "Hoje" : dd === somaDias(h, -1) ? "Ontem" : `${SEM[dow(dd)]}, ${ddmmaa(dd)}`}</div><div class="lst">${v.filter((r) => r.data === dd).map((r) => { const nf = nfResumo(r.nf, r.valor, r.dispensa);
+        return `<button class="it" data-at="${r.id}"><span class="l1"><span class="nm">${esc(r.nome)}</span><span class="vl">${Number(r.valor) > 0 ? brl(r.valor) : ""}</span></span>
         <span class="l2"><span class="sub">${esc(cap((r.procedimentos || []).join(", "))) || "Sem procedimento"}</span>${nf[0] === "Não se aplica" ? "" : `<span class="chip ${nf[1]}">${esc(nf[0])}</span>`}</span>
-        <span class="sub" style="display:block">${junta(esc(PAG[r.pagamento] || r.pagamento || ""), esc(cap(r.origem || "")))}</span>${r.obs ? `<span class="sub" style="display:block">${esc(r.obs)}</span>` : ""}</${t}>`; }).join("")}</div>`).join("") : `<div class="card"><p class="empty">Nenhum atendimento aqui.</p></div>`}`;
+        <span class="sub" style="display:block">${junta(esc(PAG[r.pagamento] || r.pagamento || ""), esc(cap(r.origem || "")))}</span>${r.obs ? `<span class="sub" style="display:block">${esc(r.obs)}</span>` : ""}</button>`; }).join("")}</div>`).join("") : `<div class="card"><p class="empty">Nenhum atendimento aqui.</p></div>`}`;
     document.querySelectorAll("[data-ff]").forEach((x) => x.onclick = () => { AT.f = x.dataset.ff; desenhar(); });
-    document.querySelectorAll("[data-pac]").forEach((x) => x.onclick = () => { PC.volta = "#atendimentos"; location.hash = "#pacientes/" + x.dataset.pac; });
+    document.querySelectorAll("[data-at]").forEach((x) => x.onclick = () => { location.hash = "#atendimentos/" + x.dataset.at; });
   };
   $("#q").oninput = (e) => { AT.q = e.target.value; desenhar(); };
   desenhar();
@@ -457,10 +510,11 @@ async function telaAtendimentos() {
 // ---------- PACIENTES ----------
 const PC = { q: "" };
 async function telaPacientes() {
+  const am = /^#pacientes\/a(\d+)$/.exec(location.hash);
+  if (am) return fichaAmigo(Number(am[1]));
   const id = Number(location.hash.split("/")[1] || 0);
   if (id) return fichaPaciente(id);
   const T = $("#tela");
-  PC.volta = null;
   T.innerHTML = `<div class="topo"><h1>Pacientes</h1></div><div class="nf"><input type="search" id="q" value="${esc(PC.q)}" placeholder="Buscar por nome ou celular" aria-label="Buscar paciente"><div id="lista" class="load">Carregando…</div></div>`;
   let t, vez = 0;
   const buscar = async () => {
@@ -476,10 +530,22 @@ async function telaPacientes() {
   $("#q").oninput = (e) => { PC.q = e.target.value; clearTimeout(t); t = setTimeout(buscar, 300); };
   buscar();
 }
+// Paciente que está na agenda e ainda não tem cadastro no sistema
+async function fichaAmigo(id) {
+  const T = $("#tela"); window.scrollTo(0, 0);
+  T.innerHTML = `<button class="volta" id="volta">‹ Voltar</button><div id="fx" class="load">Carregando…</div>`;
+  $("#volta").onclick = () => voltar("#agenda");
+  let d; try { d = await api("paciente_amigo", { id }); } catch (e) { if ($("#fx")) $("#fx").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!$("#fx")) return;
+  if (d.paciente_id) return fichaPaciente(d.paciente_id);
+  $("#fx").className = "nf"; $("#fx").innerHTML = `<div><h1>${esc(d.nome || "")}</h1><span class="sub">${esc(d.celular || "sem celular")}</span></div>
+    <div class="card"><p style="margin:0">Paciente novo. O cadastro completo aparece aqui depois do primeiro fechamento.</p></div>
+    <div class="dia">Agenda</div><div class="lst">${(d.agenda || []).map((a) => `<div class="it"><div class="l1"><span class="nm">${SEM[dow(a.dia)]} ${ddmmaa(a.dia)} às ${a.hora}</span><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(String(a.status || "").replace(/_/g, " ")))}</span></div><div class="sub">${esc(a.evento || "")}</div></div>`).join("")}</div>`;
+}
 async function fichaPaciente(id) {
   const T = $("#tela"); window.scrollTo(0, 0);
   T.innerHTML = `<button class="volta" id="volta">‹ Voltar</button><div id="fx" class="load">Carregando…</div>`;
-  $("#volta").onclick = () => { location.hash = PC.volta || "#pacientes"; };
+  $("#volta").onclick = () => voltar("#pacientes");
   let d; try { d = await api("paciente", { id }); } catch (e) { if ($("#fx")) $("#fx").outerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (!$("#fx")) return;
   const p = d.dados || {}, r = d.nf_resumo || {};
@@ -487,7 +553,7 @@ async function fichaPaciente(id) {
   const fato = (l, v, sub) => `<div><span>${l}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   const vazio = (t) => `<div class="card"><p class="empty">${t}</p></div>`;
   const secs = [
-    ["at", "Atendimentos", (d.atendimentos || []).length, (d.atendimentos || []).length ? `<div class="lst">${d.atendimentos.map((a) => `<div class="it"><div class="l1"><span class="nm">${esc(cap((a.procedimentos || []).join(", "))) || "Sem procedimento"}</span><span class="vl">${Number(a.valor) > 0 ? brl(a.valor) : ""}</span></div><div class="sub">${junta(ddmmaa(a.data), esc(a.obs || ""))}</div></div>`).join("")}</div>` : vazio("Nenhum atendimento.")],
+    ["at", "Atendimentos", (d.atendimentos || []).length, (d.atendimentos || []).length ? `<div class="lst">${d.atendimentos.map((a) => `<button class="it" data-at="${a.id}"><span class="l1"><span class="nm">${esc(cap((a.procedimentos || []).join(", "))) || "Sem procedimento"}</span><span class="vl">${Number(a.valor) > 0 ? brl(a.valor) : ""}</span></span><span class="sub" style="display:block">${junta(ddmmaa(a.data), esc(a.obs || ""))}</span></button>`).join("")}</div>` : vazio("Nenhum atendimento.")],
     ["nf", "Notas", (d.notas || []).length, (d.notas || []).length ? `<div class="lst">${d.notas.map((n) => `<div class="it"><span class="l1"><span class="nm">${n.numero ? `NF ${esc(n.numero)}` : esc(cap(n.tipo || "Nota"))}</span><span class="vl">${brl(n.valor)}</span></span><span class="l2"><span class="sub">${junta(ddmmaa(n.emitida_em || n.prevista_para), n.numero ? esc(cap(n.tipo || "")) : "", n.parcela ? `nota ${esc(n.parcela)}` : "")}</span><span class="chip ${n.status === "emitida" ? "c-ok" : n.status === "pendente" ? "c-warn" : n.status === "programada" ? "c-info" : n.status === "cancelada" ? "c-err" : "c-gray"}">${esc(cap(String(n.status || "").replace(/_/g, " ")))}</span></span>${n.link ? `<a class="btn vn" href="${esc(n.link)}" target="_blank" rel="noopener">Ver nota</a>` : ""}</div>`).join("")}</div>` : vazio("Nenhuma nota.")],
     ["pk", "Pacotes", (d.pacotes || []).length, (d.pacotes || []).length ? `<div class="lst">${d.pacotes.map(nfLinhaPacote).join("")}</div>` : vazio("Nenhum pacote.")],
     ["ag", "Agenda", (d.agenda || []).length, (d.agenda || []).length ? `<div class="lst">${d.agenda.map((a) => `<div class="it"><div class="l1"><span class="nm">${SEM[dow(a.dia)]} ${ddmmaa(a.dia)} às ${a.hora}</span><span class="chip ${a.status === "desmarcou" ? "c-err" : a.status === "confirmado" ? "c-ok" : "c-gray"}">${esc(cap(String(a.status || "").replace(/_/g, " ")))}</span></div><div class="sub">${esc(a.evento || "")}</div></div>`).join("")}</div>` : vazio("Nada na agenda.")]];
@@ -498,6 +564,7 @@ async function fichaPaciente(id) {
   <div class="seg soc" role="group" aria-label="Seção">${secs.map(([k, l, n]) => `<button style="flex:1" data-sec="${k}" class="${PC.sec === k ? "on" : ""}">${k === "at" ? "Atend." : l} (${n})</button>`).join("")}</div>
   <div class="secs">${secs.map(([k, l, , corpo]) => `<section data-sc="${k}" class="${PC.sec === k ? "sel" : ""}"><h2>${l}</h2>${corpo}</section>`).join("")}</div>`;
   document.querySelectorAll("[data-sec]").forEach((b) => b.onclick = () => { PC.sec = b.dataset.sec; document.querySelectorAll("[data-sec]").forEach((x) => x.classList.toggle("on", x === b)); document.querySelectorAll("[data-sc]").forEach((x) => x.classList.toggle("sel", x.dataset.sc === PC.sec)); });
+  document.querySelectorAll("#fx [data-at]").forEach((b) => b.onclick = () => { PC.sec = "at"; location.hash = "#atendimentos/" + b.dataset.at; });
   document.querySelectorAll("#fx [data-ped]").forEach((b) => b.onclick = () => { NF.tab0 = NF.tab; NF.tab = "pac"; NF.prog = null; NF.edit = b.dataset.ped; NF.fichaP = id; location.hash = "#notas"; });
   $("#emitir").onclick = () => { NF.tab = "nova"; NF.de0 = "pend"; NF.ficha = id; NF.pac = { id, nome: p.nome }; NF.linhas = null; location.hash = "#notas"; };
 }
@@ -523,20 +590,20 @@ async function telaNotas() {
     else { NF.de0 = NF.tab; NF.tab = "nova"; NF.ficha = null; }
     telaNotas();
   };
-  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") { NF.tab = NF.de0 || "pend"; if (NF.ficha) { const f = NF.ficha; NF.ficha = null; location.hash = "#pacientes/" + f; return; } } NF.prog = null; nfSaiPacote(); };
+  if ($("#volta")) $("#volta").onclick = () => { if (NF.tab === "nova") { NF.tab = NF.de0 || "pend"; if (NF.ficha) { const f = NF.ficha; NF.ficha = null; voltar("#pacientes/" + f); return; } } NF.prog = null; nfSaiPacote(); };
   try { await ({ pend: nfPendentes, pac: nfPacotes, emit: nfEmitidas, nova: nfNova })[NF.tab](); } catch (e) { const x = $("#nf"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 function nfSaiPacote() {
   NF.edit = null; SUJO = false;
   if (!NF.fichaP) return telaNotas();
-  const f = NF.fichaP; NF.fichaP = null; NF.tab = NF.tab0 || "pend"; PC.sec = "pk"; location.hash = "#pacientes/" + f;
+  const f = NF.fichaP; NF.fichaP = null; NF.tab = NF.tab0 || "pend"; PC.sec = "pk"; voltar("#pacientes/" + f);
 }
 const junta = (...x) => x.filter(Boolean).join(" · ");
 async function nfPendentes() {
   const h = hoje();
   const d = await api("notas", { ate: somaDias(h, 0) });
   const it = d.pendentes || [], falta = d.sem_nota || [], novos = falta.filter((a) => !a.antigo), velhos = falta.filter((a) => a.antigo);
-  const linhaF = (a) => `<div class="it"><div class="l1"><span class="nm">${esc(a.nome)}</span><span class="vl">${brl(a.valor)}</span></div><div class="sub">${junta(ddmm(a.data), esc(cap((a.procedimentos || []).join(", "))))}</div>
+  const linhaF = (a) => `<div class="it"><div class="l1"><button class="nm lkn" data-at="${a.id}">${esc(a.nome)}</button><span class="vl">${brl(a.valor)}</span></div><div class="sub">${junta(ddmm(a.data), esc(cap((a.procedimentos || []).join(", "))))}</div>
     <div class="acf">${a.paciente_id ? `<button class="btn sm" data-faz="${a.id}:consulta">Nota de consulta</button><button class="btn sm" data-faz="${a.id}:imposto">Nota de imposto</button>` : `<span class="sub">Sem cadastro: use + Emitir nota</span>`}<button class="lk" data-disp="${a.id}">Não precisa</button></div></div>`;
   const blocoF = novos.length ? `<div class="dia">Pagou e está sem nota</div><div class="lst">${novos.map(linhaF).join("")}</div>` : "";
   const blocoV = velhos.length ? `<details><summary class="sub" style="cursor:pointer;padding:10px 0">Atendimentos anteriores sem nota (${velhos.length})</summary><div class="lst">${velhos.map(linhaF).join("")}</div></details>` : "";
@@ -556,9 +623,8 @@ async function nfPendentes() {
     <div class="bar" id="barra" hidden><div class="zapl">${zapSeg("zp", null)}</div><div class="fim"><span class="tot">Total<b id="ptot"></b></span><button class="btn pri" id="aprovar">Emitir</button></div></div>` : novos.length ? "" : `<div class="card"><p class="empty">Nenhuma nota pendente.</p></div>`}${blocoV}</div>`;
   document.querySelectorAll("[data-faz]").forEach((b) => b.onclick = async () => { const [id, tipo] = b.dataset.faz.split(":"); b.disabled = true;
     try { const r = await api("nf_de_atendimento", {}, { id: Number(id), tipo }); NF.marca = r.notas; telaNotas(); } catch (e) { toast(e.message); b.disabled = false; } });
-  document.querySelectorAll("[data-disp]").forEach((b) => b.onclick = async () => { const a = falta.find((x) => x.id === Number(b.dataset.disp));
-    if (!(await confirmar("Este atendimento não precisa de nota?", `<p><b>${esc(a.nome)}</b> · ${brl(a.valor, true)} · ${ddmm(a.data)}</p><p class="sub">Ele sai desta lista. Se mudar de ideia, use + Emitir nota.</p>`, "Sim, não precisa", "Voltar"))) return;
-    try { await api("nf_dispensar", {}, { id: a.id }); telaNotas(); } catch (e) { toast(e.message); } });
+  document.querySelectorAll("[data-disp]").forEach((b) => b.onclick = async () => { if (await nfDispensar(falta.find((x) => x.id === Number(b.dataset.disp)))) telaNotas(); });
+  document.querySelectorAll("#nf [data-at]").forEach((b) => b.onclick = () => { location.hash = "#atendimentos/" + b.dataset.at; });
   document.querySelectorAll("[data-ret]").forEach((b) => b.onclick = () => nfRetomar(b, telaNotas));
   document.querySelectorAll("[data-tira]").forEach((b) => b.onclick = async () => { if (await nfTirar(it.find((x) => x.id === Number(b.dataset.tira)))) telaNotas(); });
   const bt = $("#aprovar"); if (!bt) return;
@@ -596,6 +662,10 @@ const cpfTxt = (c) => String(c || "").replace(/\D/g, "").replace(/(\d{3})(\d{3})
 const nfParecida = (n) => (n.parecidas || []).length ? `<div class="err" style="margin-top:8px">Atenção, pode ser repetida: ${n.parecidas.slice(0, 3).map((x) => x.status === "emitida" ? `NF ${esc(x.numero)} de ${brl(x.valor)} já emitida em ${ddmm(x.dia)}` : `outra pendente de ${brl(x.valor)}, ${ddmm(x.dia)}`).join("; ")}.</div>` : "";
 const outroNome = (n) => n.tomador && n.tomador.toLowerCase() !== String(n.nome || "").toLowerCase();
 // Tira do sistema uma nota ainda não emitida. Não mexe em nota já emitida na Prefeitura.
+async function nfDispensar(a) {
+  if (!(await confirmar("Este atendimento não precisa de nota?", `<p><b>${esc(a.nome)}</b> · ${brl(a.valor, true)} · ${ddmm(a.data)}</p><p class="sub">Ele sai de Pendentes. Se mudar de ideia, use + Emitir nota.</p>`, "Sim, não precisa", "Voltar"))) return false;
+  try { await api("nf_dispensar", {}, { id: a.id }); return true; } catch (e) { toast(e.message); return false; }
+}
 async function nfRetomar(b, depois) {
   b.disabled = true;
   try { await api("nf_retomar", {}, { id: Number(b.dataset.ret) }); toast("Pedido enviado. Leva alguns minutos"); depois(); } catch (e) { toast(e.message); b.disabled = false; }
@@ -931,7 +1001,7 @@ async function nfEmitidasLista() {
       <span class="l2"><span class="sub">${junta(`NF ${esc(n.numero)}`, esc(cap(n.tipo || "")))}</span>${canc ? `<span class="chip c-err">Cancelada</span>` : ""}</span>
       ${canc ? "" : `<span class="oks">${n.com_recibo ? ok(n.recibo, "Recibo") : `<span class="n">Sem recibo</span>`}${ok(n.prontuario, "Prontuário")}${ok(n.whatsapp, "WhatsApp")}</span>`}${n.parou_id && !canc ? `<div class="err" style="margin-top:8px">Faltou terminar o recibo ou o prontuário. <button class="lk" data-ret="${n.parou_id}">Tentar de novo</button></div>` : ""}${canc ? ver(n) : indo ? `<div class="l2">${ver(n) || "<span></span>"}<span class="chip c-warn">Cancelando…</span></div>`
         : `${min != null ? `<div class="err" style="margin-top:8px">Não cancelou: ${esc(n.cancelar_erro || "sem confirmação do governo")}</div>` : ""}<div class="l2">${ver(n) || "<span></span>"}${n.pode_cancelar ? `<button class="lk" data-canc="${esc(n.numero)}:${n.nacional ? 1 : 0}">Cancelar nota</button>` : ""}</div>`}</div>`; }).join("")}</div>`).join("")}` : `<div class="card"><p class="empty">Nenhuma nota nesse período.</p></div>`;
-    document.querySelectorAll("[data-fic]").forEach((b) => b.onclick = () => { PC.volta = "#notas"; PC.sec = "nf"; location.hash = "#pacientes/" + b.dataset.fic; });
+    document.querySelectorAll("[data-fic]").forEach((b) => b.onclick = () => { PC.sec = "nf"; location.hash = "#pacientes/" + b.dataset.fic; });
     box.querySelectorAll("[data-ret]").forEach((b) => b.onclick = () => nfRetomar(b, nfEmitidasLista));
     document.querySelectorAll("[data-canc]").forEach((b) => b.onclick = () => nfCancelar(it.find((n) => `${n.numero}:${n.nacional ? 1 : 0}` === b.dataset.canc)));
   } catch (e) { if (eu === NF.vezE) { box.className = "err"; box.textContent = e.message; } }
@@ -987,17 +1057,20 @@ async function nfForm() {
 }
 
 // ---------- ESTOQUE ----------
+const CONTAR_AQUI = false; // ligar depois da migração estoque_contagem_sem_repetir
 const ES = { tab: "atual", cat: "todas", f: "todos", q: "", mlv: "prod", mlq: "", mlcat: "clinica", hdias: 90, htipo: "todos" };
 const CAT = { injetaveis: "Injetáveis", descartaveis: "Descartáveis", anestesicos: "Anestésicos", medicamentos: "Medicamentos e soluções", dermocosmeticos: "Dermocosméticos", insumos: "Insumos", escritorio: "Escritório" };
 const SIT = { comprar: ["Comprar", "c-err"], acabou: ["Acabou", "c-err"], atencao: ["Acabando", "c-warn"], contar: ["Contar", "c-info"], sem_minimo: ["Sem mínimo", "c-gray"], ok: ["Ok", "c-ok"] };
 let ML = null;
 async function telaEstoque() {
   const T = $("#tela");
-  T.innerHTML = `<div class="topo"><h1>Estoque</h1><button class="btn pri" id="novo">+ Produto</button></div>
+  if (ES.modo) { try { await (ES.modo === "chegou" ? estChegou() : estContar()); } catch (e) { const x = $("#es"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; } return; }
+  T.innerHTML = `<div class="topo"><h1>Estoque</h1><button class="btn" id="novo">+ Produto</button></div>
+    <div class="g2 acs"><button class="btn pri" id="chegou">Chegou mercadoria</button><button class="btn pri" id="contar">Fazer contagem</button></div>
     <div class="tabs fixas" role="tablist">${[["atual", "Atual"], ["compras", "Comprar"], ["validade", "Validade"], ["hist", "Histórico"], ["ml", "M. Livre"]].map(([k, l]) => `<button role="tab" aria-selected="${ES.tab === k}" class="${ES.tab === k ? "on" : ""}" data-t="${k}">${l}</button>`).join("")}</div>
     <div id="es" class="load">Carregando…</div>`;
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { ES.tab = b.dataset.t; telaEstoque(); });
-  $("#novo").onclick = novoProduto;
+  $("#novo").onclick = () => novoProduto(); $("#chegou").onclick = () => esAbre("chegou"); $("#contar").onclick = () => { if (CONTAR_AQUI) esAbre("contar"); else location.href = "estoque.html"; };
   try {
     if (ES.tab === "ml") return await estML();
     if (ES.tab === "hist") return await estHist();
@@ -1005,11 +1078,116 @@ async function telaEstoque() {
     ({ atual: estAtual, compras: estCompras, validade: estValidade })[ES.tab](d);
   } catch (e) { const x = $("#es"); if (x) x.outerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
+// ---------- chegada e contagem (mesmas regras do app de estoque) ----------
+const semAc = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const lerQtd = (s) => { const t = String(s ?? "").trim(); if (!t) return NaN; return /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? Number(t.replace(/\./g, "").replace(",", ".")) : /^\d*[.,]?\d+$|^\d+[.,]?$/.test(t) ? Number(t.replace(",", ".")) : NaN; };
+const unis = (q, un) => { un = un || "unidade"; return Number(q) === 1 || /s$/.test(un) ? un : un.endsWith("ão") ? un.slice(0, -2) + "ões" : un + "s"; };
+const dinh = (s) => { const d = String(s || "").replace(/\D/g, ""); return d ? Number(d) / 100 : 0; };
+const semRede = (e) => /failed to fetch|load failed|networkerror/i.test(e.message) ? "Sem internet. Confira a conexão e toque em Salvar de novo." : e.message;
+function esAbre(modo) { ES.modo = modo; ES.ls = null; ES.ent = null; ES.cnt = null; SUJO = false; window.scrollTo(0, 0); telaEstoque(); }
+async function esTopo(titulo) {
+  $("#tela").innerHTML = `<button class="volta" id="volta">‹ Voltar</button><div class="topo"><h1 id="tit">${titulo}</h1></div><div id="es" class="load">Carregando…</div>`;
+  $("#volta").onclick = async () => { if (SUJO && !(await confirmar("Sair sem salvar?", "<p>O que você preencheu nesta tela vai se perder.</p>", "Sair", "Continuar aqui"))) return; esAbre(null); };
+  if (!ES.ls) ES.ls = await api("estoque_listas");
+  return !!$("#es") && !!$("#tit");
+}
+function reduzFoto(file) {
+  return new Promise((ok, ko) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { const s = Math.min(1, 1800 / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s);
+    c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((b) => b ? ok(new File([b], "nf.jpg", { type: "image/jpeg" })) : ko(), "image/jpeg", 0.82); }; i.onerror = ko; i.src = u; });
+}
+async function estChegou() {
+  if (!(await esTopo("Chegou mercadoria"))) return;
+  const L = ES.ls, E = ES.ent ||= { id: uuid(), itens: [], n: 0, foto: null, url: null };
+  $("#es").className = "nf"; $("#es").innerHTML = `
+    <section class="pes"><b>1. Nota fiscal</b><div class="g2"><button class="btn" id="fcam">Tirar foto</button><button class="btn" id="farq">Escolher arquivo</button></div>
+      <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="arq" accept="image/*,application/pdf" hidden><div id="fprev"></div>
+      <label class="ck"><input type="checkbox" id="semnf">Chegou sem nota fiscal</label><label class="ck"><input type="checkbox" id="brinde">É brinde ou bonificação (sem custo)</label></section>
+    <section class="pes"><b>2. De quem chegou</b><label class="f">Fornecedor<input type="text" id="forn" list="fornl" placeholder="Nome do fornecedor" autocomplete="off" autocapitalize="words"></label><datalist id="fornl">${L.fornecedores.map((f) => `<option value="${esc(f)}">`).join("")}</datalist>
+      <label class="f">Dia que chegou<input type="date" id="dia" value="${hoje()}" max="${hoje()}"></label></section>
+    <section class="pes"><b>3. O que chegou</b><div id="ei" class="nf"></div><label class="f">Adicionar produto<input type="search" id="pb" placeholder="Digite o nome. Ex.: luva, toxina" autocomplete="off"></label><div id="ps" class="sugs"></div></section>
+    <details class="cx"><summary>Mais detalhes (opcional)</summary><div class="nf" style="padding-bottom:12px"><div class="g2"><label class="f">Nº da nota<input type="text" inputmode="numeric" id="nfn"></label><label class="f">Valor total<input type="text" inputmode="numeric" id="vt" placeholder="R$ 0,00"></label></div><label class="f">Observação<input type="text" id="eobs" placeholder="Ex.: faltou 1 item"></label></div></details>
+    <div id="eerr" class="err" hidden></div>
+    <div class="bar"><div class="fim"><span class="tot"><span id="efoto"></span><b id="equ"></b></span><button class="btn pri" id="esalva">Salvar entrada</button></div></div>`;
+  const inf = (x) => x.p || { ...x.novo, fator_compra: x.novo.fator_compra || 1, controla_lote: ["injetaveis", "anestesicos"].includes(x.novo.categoria) };
+  const conv = (x) => { const i = inf(x), q = lerQtd(x.q), f = Number(i.fator_compra) || 1; return i.unidade_compra && f > 1 && q > 0 ? `Entra no estoque: ${num(q * f)} ${esc(unis(q * f, i.unidade))}` : ""; };
+  const pe = () => { const n = E.itens.length; $("#equ").textContent = n ? `${n} ${n === 1 ? "produto" : "produtos"}` : "Nenhum produto"; $("#efoto").textContent = E.foto ? "Com foto da nota" : $("#semnf").checked ? "Sem nota" : "Falta a foto"; };
+  const itens = () => {
+    $("#ei").innerHTML = E.itens.map((x) => { const i = inf(x), un = i.unidade_compra || i.unidade; return `<div class="cxi" data-k="${x.k}"><div class="l1"><span class="nm">${esc(i.nome)}${x.novo ? ` <span class="chip c-info">Novo</span>` : ""}</span><button class="lk" data-rm="${x.k}">Remover</button></div>
+      <label class="f">Quantidade em ${esc(unis(2, un))}<input type="text" inputmode="decimal" data-c="q" value="${esc(x.q)}" placeholder="0"></label><span class="sub conv">${conv(x)}</span>
+      ${i.controla_lote || x.lt ? `<div class="g2"><label class="f">Lote${i.controla_lote ? "" : " (opcional)"}<input type="text" data-c="lote" value="${esc(x.lote)}" autocapitalize="characters"></label><label class="f">Validade${i.controla_lote ? "" : " (opcional)"}<input type="date" data-c="validade" value="${esc(x.validade)}"></label></div>` : `<button class="lk" data-lt="${x.k}" style="align-self:flex-start">Tem lote e validade?</button>`}
+      <label class="f">Valor na nota (opcional)<input type="text" inputmode="numeric" data-c="valor" value="${x.valor ? brl(x.valor, true) : ""}" placeholder="R$ 0,00"></label></div>`; }).join("");
+    document.querySelectorAll("#ei [data-k]").forEach((c) => { const x = E.itens.find((y) => y.k === Number(c.dataset.k));
+      c.querySelectorAll("[data-c]").forEach((i) => i.oninput = () => { if (i.dataset.c === "valor") { x.valor = dinh(i.value); i.value = x.valor ? brl(x.valor, true) : ""; } else x[i.dataset.c] = i.value; if (i.dataset.c === "q") c.querySelector(".conv").innerHTML = conv(x); }); });
+    document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { E.itens = E.itens.filter((y) => y.k !== Number(b.dataset.rm)); itens(); });
+    document.querySelectorAll("[data-lt]").forEach((b) => b.onclick = () => { E.itens.find((y) => y.k === Number(b.dataset.lt)).lt = true; itens(); });
+    pe();
+  };
+  const poe = (o) => { SUJO = true; const x = { k: ++E.n, q: "", lote: "", validade: "", valor: 0, ...o }; E.itens.push(x); $("#pb").value = ""; $("#ps").innerHTML = ""; itens(); const c = $(`[data-k="${x.k}"]`); c.scrollIntoView({ block: "center" }); c.querySelector("[data-c=q]").focus(); };
+  $("#pb").oninput = () => { const b = $("#pb").value.trim(), t = semAc(b), v = t ? L.produtos.filter((p) => semAc(p.nome).includes(t)) : [];
+    $("#ps").innerHTML = t.length < 2 ? "" : v.slice(0, 8).map((p) => `<button type="button" data-pp="${p.produto_id}">${esc(p.nome)} <span class="sub">${p.tem_registro ? `tem ${num(p.saldo)} ${esc(unis(p.saldo, p.unidade))}` : "nunca contado"}</span></button>`).join("") + (v.length > 8 ? `<span class="sub" style="padding:8px 4px">Mais ${v.length - 8}. Digite mais para achar.</span>` : "") + (L.produtos.some((p) => semAc(p.nome) === t) ? "" : `<button type="button" id="pnovo"><b>+ Cadastrar "${esc(b)}"</b></button>`);
+    document.querySelectorAll("#ps [data-pp]").forEach((x) => x.onclick = () => poe({ p: L.produtos.find((p) => p.produto_id === Number(x.dataset.pp)) }));
+    if ($("#pnovo")) $("#pnovo").onclick = () => novoProduto(b, (n) => { const ja = L.produtos.find((p) => semAc(p.nome) === semAc(n.nome)); poe(ja ? { p: ja } : { novo: n }); }); };
+  const pega = async (f) => { if (!f) return; SUJO = true; if (E.url) URL.revokeObjectURL(E.url); E.url = null;
+    if (f.type === "application/pdf") { E.foto = f; $("#fprev").innerHTML = `<span class="sub">${esc(f.name)}</span>`; }
+    else { try { E.foto = await reduzFoto(f); } catch { E.foto = f; } E.url = URL.createObjectURL(E.foto); $("#fprev").innerHTML = `<img src="${E.url}" alt="Foto da nota fiscal" style="width:100%;max-height:240px;object-fit:contain;border-radius:10px;background:var(--line2)">`; }
+    $("#semnf").checked = false; pe(); };
+  $("#fcam").onclick = () => $("#cam").click(); $("#farq").onclick = () => $("#arq").click();
+  for (const i of ["#cam", "#arq"]) $(i).onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; pega(f); };
+  $("#semnf").onchange = pe; $("#vt").oninput = (e) => { const v = dinh(e.target.value); e.target.value = v ? brl(v, true) : ""; };
+  itens();
+  $("#esalva").onclick = async () => {
+    const er = (t) => { const x = $("#eerr"); x.hidden = !t; x.textContent = t || ""; if (t) x.scrollIntoView({ block: "center", behavior: "smooth" }); };
+    er(""); const f = [], dia = $("#dia").value;
+    if (!E.foto && !$("#semnf").checked) f.push("foto da nota (ou marque que chegou sem nota)");
+    if (!dia || dia > hoje()) f.push("dia que chegou");
+    if (!E.itens.length) f.push("pelo menos um produto");
+    E.itens.forEach((x) => { const i = inf(x); if (!(lerQtd(x.q) > 0)) f.push(`quantidade de ${i.nome}`); if (i.controla_lote && (!x.lote.trim() || !x.validade)) f.push(`lote e validade de ${i.nome}`); });
+    if (f.length) return er(`Falta: ${f.join(", ")}.`);
+    const venc = E.itens.filter((x) => x.validade && x.validade <= hoje());
+    if (venc.length && !(await confirmar("Validade já passou", `<p>${venc.map((x) => `${esc(inf(x).nome)}: ${ddmmaa(x.validade)}`).join("<br>")}</p><p class="sub">Confira se a data está certa.</p>`, "Está certa", "Corrigir"))) return;
+    const bt = $("#esalva"); bt.disabled = true; bt.textContent = "Salvando…";
+    try {
+      const fd = new FormData();
+      fd.append("dados", JSON.stringify({ id: E.id, data_chegada: dia, fornecedor: $("#forn").value.trim(), nf_numero: $("#nfn").value.trim(), valor_total: dinh($("#vt").value) || "", bonificacao: $("#brinde").checked, sem_nf: $("#semnf").checked, obs: $("#eobs").value.trim(),
+        itens: E.itens.map((x) => ({ produto_id: x.p ? x.p.produto_id : null, novo: x.novo || undefined, quantidade: lerQtd(x.q), lote: x.lote.trim(), validade: x.validade || "", valor: x.valor || "" })) }));
+      if (E.foto) fd.append("foto", E.foto, E.foto.name || "nf.jpg");
+      const r = await api("estoque_entrada", {}, fd); SUJO = false; window.scrollTo(0, 0);
+      const li = r.itens || E.itens.map((x) => { const i = inf(x); return { nome: i.nome, unidade: i.unidade, quantidade: lerQtd(x.q) * (i.unidade_compra ? Number(i.fator_compra) || 1 : 1) }; });
+      $("#tit").removeAttribute("id"); $("#es").innerHTML = `<div class="card sv"><b>${r.repetido ? "Esta entrada já estava salva" : "Entrada salva"}</b>${li.map((i) => `<div class="li"><div>${esc(i.nome)}</div><b style="white-space:nowrap">+${num(i.quantidade)} <span class="sub">${esc(unis(i.quantidade, i.unidade))}</span></b></div>`).join("")}</div><div class="g2"><button class="btn" id="mais">Registrar outra</button><button class="btn pri" id="fim">Ver estoque</button></div>`;
+      $("#mais").onclick = () => esAbre("chegou"); $("#fim").onclick = () => esAbre(null);
+    } catch (e) { if ($("#esalva")) { er(semRede(e)); bt.disabled = false; bt.textContent = "Salvar entrada"; } }
+  };
+}
+async function estContar() {
+  if (!(await esTopo("Contagem"))) return;
+  const L = ES.ls, C = ES.cnt ||= { id: uuid(), v: {}, q: "", cat: "todas" }, cats = Object.entries(CAT).filter(([k]) => L.produtos.some((p) => p.categoria === k));
+  $("#es").className = "nf"; $("#es").innerHTML = `<span class="sub">Digite quanto tem de cada produto, na unidade que aparece no campo. O que não contar, deixe em branco. Se acabou, digite 0.</span>
+    <div class="g2"><label class="f">Buscar<input type="search" id="cq" placeholder="Nome do produto"></label><label class="f">Categoria<select id="cc"><option value="todas">Todas</option>${cats.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div>
+    <div id="cl"></div><div id="cerr" class="err" hidden></div><div class="bar"><div class="fim"><span class="tot">Contados<b id="cn">0</b></span><button class="btn pri" id="csalva">Salvar contagem</button></div></div>`;
+  const val = (p) => C.v[p.produto_id], sub = (p) => { const q = lerQtd(val(p)), d = q - Number(p.saldo); return !String(val(p) ?? "").trim() || !p.tem_registro ? (p.tem_registro ? `Sistema tem ${num(p.saldo)}` : "Nunca contado") : !Number.isFinite(q) ? `<b style="color:var(--err)">Número inválido</b>` : d ? `Sistema tem ${num(p.saldo)} · <b style="color:var(--err)">diferença ${sinal(d)}</b>` : `Sistema tem ${num(p.saldo)} · igual`; };
+  const cheios = () => L.produtos.filter((p) => String(val(p) ?? "").trim());
+  const lista = () => { const t = semAc(C.q), v = L.produtos.filter((p) => (C.cat === "todas" || p.categoria === C.cat) && (!t || semAc(p.nome).includes(t)));
+    $("#cl").innerHTML = v.length ? `<div class="lst">${v.map((p) => `<div class="it ct"><div><span class="nm">${esc(p.nome)}</span>${p.unidade_compra && Number(p.fator_compra) > 1 ? `<span class="sub" style="display:block">1 ${esc(p.unidade_compra)} = ${num(p.fator_compra)} ${esc(unis(2, p.unidade))}</span>` : ""}<span class="sub" style="display:block" id="cs${p.produto_id}">${sub(p)}</span></div>
+      <label class="f"><input type="text" inputmode="decimal" data-ct="${p.produto_id}" value="${esc(val(p) ?? "")}" aria-label="Quantidade de ${esc(p.nome)}">${esc(unis(2, p.unidade))}</label></div>`).join("")}</div>` : `<div class="card"><p class="empty">Nenhum produto neste filtro.</p></div>`;
+    document.querySelectorAll("[data-ct]").forEach((i) => i.oninput = () => { C.v[i.dataset.ct] = i.value; $(`#cs${i.dataset.ct}`).innerHTML = sub(L.produtos.find((p) => p.produto_id === Number(i.dataset.ct))); $("#cn").textContent = cheios().length; }); };
+  $("#cq").oninput = (e) => { C.q = e.target.value; lista(); if (!cheios().length) SUJO = false; }; $("#cc").onchange = (e) => { C.cat = e.target.value; lista(); };
+  lista();
+  $("#csalva").onclick = async () => {
+    const er = (t) => { const x = $("#cerr"); x.hidden = !t; x.textContent = t || ""; }, c = cheios(), ruim = c.filter((p) => !Number.isFinite(lerQtd(val(p)))); er("");
+    if (!c.length) return er("Digite a quantidade de pelo menos um produto.");
+    if (ruim.length) return er(`Confira o número de: ${ruim.map((p) => p.nome).join(", ")}.`);
+    const dif = c.filter((p) => p.tem_registro && lerQtd(val(p)) !== Number(p.saldo));
+    if (!(await confirmar("Salvar contagem?", `<p><b>${c.length}</b> ${c.length === 1 ? "produto contado" : "produtos contados"}. O estoque passa a valer o que você contou.</p>${dif.length ? `<ul>${dif.slice(0, 12).map((p) => `<li>${esc(p.nome)}: de ${num(p.saldo)} para <b>${num(lerQtd(val(p)))}</b></li>`).join("")}</ul>${dif.length > 12 ? `<p class="sub">E mais ${dif.length - 12} com diferença.</p>` : ""}` : `<p class="sub">Tudo igual ao sistema, ou contado pela primeira vez.</p>`}`, "Salvar", "Voltar"))) return;
+    const bt = $("#csalva"); bt.disabled = true; bt.textContent = "Salvando…";
+    try { await api("estoque_contagem", {}, { id: C.id, itens: c.map((p) => ({ produto_id: p.produto_id, contado: lerQtd(val(p)) })) }); toast(`Contagem salva: ${c.length} ${c.length === 1 ? "produto" : "produtos"}`); ES.tab = "atual"; esAbre(null); }
+    catch (e) { if ($("#csalva")) { er(semRede(e)); bt.disabled = false; bt.textContent = "Salvar contagem"; } }
+  };
+}
 function estAtual(d) {
   const ps = d.produtos || [];
   const bate = (p, k) => k === "todos" || (k === "comprar" ? ["comprar", "acabou"].includes(p.situacao) : p.situacao === k);
   const naCat = (p) => ES.cat === "todas" || p.categoria === ES.cat;
-  $("#es").outerHTML = `<div id="es" class="nf"><span class="sub">Entrada, baixa e contagem são feitas no <a href="estoque.html">app de estoque</a>. Toque no produto para mudar o mínimo.</span>
+  $("#es").outerHTML = `<div id="es" class="nf"><span class="sub">Toque no produto para mudar o mínimo. Usou, descartou ou venceu: registre no <a href="estoque.html">app de estoque</a>.</span>
     <input type="search" id="eq" value="${esc(ES.q)}" placeholder="Buscar produto" aria-label="Buscar produto">
     <div class="g2"><label class="f">Situação<select id="ef"></select></label><label class="f">Categoria<select id="ec"></select></label></div><div id="el"></div></div>`;
   const lista = () => {
@@ -1036,12 +1214,12 @@ function estCompras(d) {
   const porF = {}; ps.forEach((p) => (porF[p.fornecedor || "Sem fornecedor"] ||= []).push(p));
   $("#es").outerHTML = `<div id="es" class="nf">${ps.length ? `<span class="sub">À direita, a sugestão de compra.</span>${Object.entries(porF).map(([f, it]) => `<div class="dia">${esc(f)}</div><div class="lst">${it.map((p) => { const s = SIT[p.situacao]; const fat = Number(p.fator_compra) || 1; const sug = Number(p.sugerido || 0);
       return `<div class="it"><div class="l1"><span class="nm">${esc(p.nome)}</span><span class="vl">${sug ? (p.unidade_compra && fat > 1 ? `${Math.ceil(sug / fat)} ${esc(p.unidade_compra)}` : `${num(sug)} ${esc(p.unidade)}`) : "-"}</span></div><div class="l2"><span class="sub">tem ${num(p.saldo)} ${esc(p.unidade)} · ${p.minimo != null ? `mínimo ${num(p.minimo)}` : "sem mínimo"}</span><span class="chip ${s[1]}">${s[0]}</span></div></div>`; }).join("")}</div>`).join("")}`
-    : `<div class="card"><p class="empty">Nada para comprar agora. A lista depende de dois passos: definir o mínimo de cada produto (aba Atual) e registrar entradas e contagem no app de estoque.</p></div>`}</div>`;
+    : `<div class="card"><p class="empty">Nada para comprar agora. A lista depende de dois passos: definir o mínimo de cada produto (aba Atual) e registrar a chegada e a contagem.</p></div>`}</div>`;
 }
 function estValidade(d) {
   const ls = (d.lotes || []).filter((l) => Number(l.saldo) > 0 && l.validade);
   $("#es").outerHTML = `<div class="nf" id="es">${ls.length ? `<div class="lst">${ls.map((l) => `<div class="it"><div class="l1"><span class="nm">${esc(l.nome)}</span><span class="vl">${ddmmaa(l.validade)}</span></div><div class="l2"><span class="sub">${junta(l.lote ? `lote ${esc(l.lote)}` : "", `saldo ${num(l.saldo)}`)}</span>
-      <span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></div></div>`).join("")}</div>` : `<div class="card"><p class="empty">Nenhum lote registrado ainda. Lote e validade entram pelo app de estoque, na chegada de injetáveis e anestésicos.</p></div>`}</div>`;
+      <span class="chip ${l.dias_para_vencer < 0 ? "c-err" : l.dias_para_vencer <= 60 ? "c-warn" : "c-ok"}">${l.dias_para_vencer < 0 ? "Vencido" : `${l.dias_para_vencer} dias`}</span></div></div>`).join("")}</div>` : `<div class="card"><p class="empty">Nenhum lote registrado ainda. Lote e validade entram em "Chegou mercadoria", para injetáveis e anestésicos.</p></div>`}</div>`;
 }
 const HT = { contagem: ["Contagem", "c-ok"], entrada: ["Entrada", "c-ok"], uso: ["Uso", "c-warn"], descarte: ["Descarte", "c-err"], vencido: ["Vencido", "c-err"], ajuste: ["Ajuste", ""] };
 const quandoH = (t) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
@@ -1091,7 +1269,7 @@ async function estML() {
   $("#mc").onchange = (e) => { ES.mlcat = e.target.value; lista(); };
   lista();
 }
-function novoProduto() {
+function novoProduto(nome = "", usar = null) {
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>Novo produto</h2>
     <label class="f">Nome<input type="text" id="pn" placeholder="Ex.: Agulha 30G 13mm"></label>
@@ -1100,9 +1278,12 @@ function novoProduto() {
     <div class="row"><label class="f" style="flex:1">Chega em (opcional)<input type="text" id="puc" placeholder="caixa, pacote"></label><label class="f" style="flex:1">Quantas vêm em cada<input type="number" min="1" id="pf" placeholder="1"></label></div>
     <p class="sub" style="margin:0">Injetáveis e anestésicos pedem lote e validade na entrada.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-n>Cancelar</button><button class="btn pri" data-s>Salvar</button></div></div>`;
-  document.body.appendChild(m); $("#pn").focus();
+  document.body.appendChild(m); $("#pn").value = nome; $("#pn").focus();
   m.querySelector("[data-n]").onclick = () => m.remove();
   m.querySelector("[data-s]").onclick = async () => {
+    if ($("#pn").value.trim().length < 2) return toast("Digite o nome do produto");
+    if ($("#puc").value.trim() && !(Number($("#pf").value) >= 1)) return toast("Diga quantas unidades vêm em cada " + $("#puc").value.trim());
+    if (usar) { const n = { nome: $("#pn").value.trim(), categoria: $("#pc").value, unidade: $("#pu").value.trim() || "unidade", minimo: $("#pm").value, unidade_compra: $("#puc").value.trim(), fator_compra: $("#pf").value || 1 }; m.remove(); return usar(n); }
     try { await api("produto", {}, { nome: $("#pn").value, categoria: $("#pc").value, unidade: $("#pu").value || "unidade", minimo: $("#pm").value, unidade_compra: $("#puc").value, fator_compra: $("#pf").value });
       m.remove(); toast("Produto cadastrado"); ES.tab = "atual"; telaEstoque(); } catch (e) { toast(e.message); }
   };
